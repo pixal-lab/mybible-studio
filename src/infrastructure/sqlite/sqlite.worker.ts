@@ -1,5 +1,6 @@
 import * as Comlink from 'comlink';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 
 export interface SqliteInspectionRaw {
   sqliteVersion: string;
@@ -10,13 +11,21 @@ export interface SqliteInspectionRaw {
 }
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
-let wasmBaseUrl = '/';
+let customBaseUrl: string | null = null;
 
 function getSqlInstance(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
-    const normalizedBase = wasmBaseUrl.endsWith('/') ? wasmBaseUrl : `${wasmBaseUrl}/`;
     sqlPromise = initSqlJs({
-      locateFile: (file) => `${normalizedBase}${file}`,
+      locateFile: (file) => {
+        if (file.endsWith('.wasm')) {
+          return sqlWasmUrl;
+        }
+        if (customBaseUrl) {
+          const normalized = customBaseUrl.endsWith('/') ? customBaseUrl : `${customBaseUrl}/`;
+          return `${normalized}${file}`;
+        }
+        return file;
+      },
     });
   }
   return sqlPromise;
@@ -37,10 +46,7 @@ async function withDatabase<T>(
 
 const sqliteWorkerApi = {
   setBaseUrl(baseUrl: string): void {
-    if (baseUrl && baseUrl !== wasmBaseUrl) {
-      wasmBaseUrl = baseUrl;
-      sqlPromise = null;
-    }
+    customBaseUrl = baseUrl;
   },
 
   async runDiagnostic(): Promise<{ sqliteVersion: string; rowCount: number }> {

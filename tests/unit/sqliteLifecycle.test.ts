@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('sql.js lifecycle', () => {
   it('opens, queries, exports, and closes cleanly across 25 cycles without error', async () => {
-    const wasmPath = path.resolve(process.cwd(), 'public/sql-wasm.wasm');
+    const wasmPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
     const SQL = await initSqlJs({
       locateFile: () => wasmPath,
     });
