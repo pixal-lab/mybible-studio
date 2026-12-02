@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   auditRegistryDocument,
+  joinDropboxPath,
+  normalizeDropboxFolder,
   normalizeRegistryEntry,
+  normalizeRegistryFileName,
 } from '@/domain/mybible/registryHelpers';
 import type { ExtraModuleRegistry } from '@/domain/mybible/registrySchema';
 import { toDirectDownloadUrl } from '@/infrastructure/dropbox/dropboxUrlUtils';
@@ -38,5 +41,17 @@ describe('registryHelpers', () => {
     expect(normalized.download_url).toBe(
       'https://dl.dropbox.com/scl/fi/si2/25-1-IBBLR.plan.zip?rlkey=xyz&st=2',
     );
+  });
+
+  it('always builds leading-slash Dropbox paths and appends .registry.json cleanly', () => {
+    expect(normalizeDropboxFolder('test')).toBe('test');
+    expect(normalizeDropboxFolder('/test/sub/')).toBe('test/sub');
+    expect(joinDropboxPath('test', 'abc.registry.json')).toBe('/test/abc.registry.json');
+    expect(joinDropboxPath('', 'abc.registry.json')).toBe('/abc.registry.json');
+    expect(joinDropboxPath('/MyBible/', '/MyModules.registry.json')).toBe(
+      '/MyBible/MyModules.registry.json',
+    );
+    expect(normalizeRegistryFileName('abc')).toBe('abc.registry.json');
+    expect(normalizeRegistryFileName('abc.registry.json')).toBe('abc.registry.json');
   });
 });

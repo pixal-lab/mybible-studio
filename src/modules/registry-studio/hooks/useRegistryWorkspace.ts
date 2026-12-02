@@ -10,6 +10,7 @@ import {
 import {
   joinDropboxPath,
   normalizeRegistryEntry,
+  normalizeRegistryFileName,
 } from '@/domain/mybible/registryHelpers';
 import {
   ExtraModuleRegistrySchema,
@@ -131,10 +132,11 @@ export function useRegistryActions() {
 
   const createRegistryInDropbox = useCallback(
     async (params: { folder: string; fileName: string; description: string }) => {
-      const cleanName = params.fileName.trim().endsWith('.registry.json')
-        ? params.fileName.trim()
-        : `${params.fileName.trim()}.registry.json`;
-      const targetPath = joinDropboxPath(params.folder.trim(), cleanName);
+      const cleanName = normalizeRegistryFileName(params.fileName);
+      if (!cleanName) {
+        throw new Error('Registry file name is required');
+      }
+      const targetPath = joinDropboxPath(params.folder, cleanName);
 
       const initialDoc: ExtraModuleRegistry = {
         url: '',

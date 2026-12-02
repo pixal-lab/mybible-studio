@@ -44,6 +44,17 @@ interface RawDropboxMetadata {
   content_hash?: string;
 }
 
+function normalizeApiPath(path: string, allowEmpty = false): string {
+  const trimmed = path.trim().replace(/\\/g, '/');
+  if (!trimmed || trimmed === '/') {
+    return allowEmpty ? '' : '/';
+  }
+  if (trimmed.startsWith('/') || trimmed.startsWith('ns:') || trimmed.startsWith('id:')) {
+    return trimmed;
+  }
+  return `/${trimmed}`;
+}
+
 function mapDropboxEntry(raw: RawDropboxMetadata): CloudFileEntry | null {
   if (raw['.tag'] === 'deleted') return null;
   return {
@@ -219,7 +230,7 @@ export class DropboxClient implements CloudStoragePort {
   }
 
   async listFolderAll(path: string, recursive = true): Promise<CloudFileEntry[]> {
-    const normalizedPath = path === '/' ? '' : path;
+    const normalizedPath = normalizeApiPath(path, true);
     const collected: CloudFileEntry[] = [];
 
     let page = await this.rpc<{
@@ -268,11 +279,12 @@ export class DropboxClient implements CloudStoragePort {
   }
 
   async downloadBinaryFile(path: string): Promise<DownloadedBinaryFile> {
+    const apiPath = normalizeApiPath(path);
     const response = await this.executeFetch(`${CONTENT_BASE}/files/download`, (token) => ({
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
-        'Dropbox-API-Arg': encodeDropboxApiArg({ path }),
+        'Dropbox-API-Arg': encodeDropboxApiArg({ path: apiPath }),
       },
     }));
 
@@ -326,8 +338,9 @@ export class DropboxClient implements CloudStoragePort {
       dropboxMode = { '.tag': 'update', update: options.rev };
     }
 
+    const apiPath = normalizeApiPath(path);
     const apiArg = encodeDropboxApiArg({
-      path,
+      path: apiPath,
       mode: dropboxMode,
       autorename: false,
       mute: false,
@@ -370,12 +383,13 @@ export class DropboxClient implements CloudStoragePort {
   }
 
   async deleteFile(path: string): Promise<void> {
-    await this.rpc('files/delete_v2', { path });
+    await this.rpc('files/delete_v2', { path: normalizeApiPath(path) });
   }
 
   async getOrCreateDirectLink(path: string): Promise<string> {
+    const apiPath = normalizeApiPath(path);
     const existing = await this.rpc<{ links: Array<{ url: string }> }>('sharing/list_shared_links', {
-      path,
+      path: apiPath,
       direct_only: true,
     });
 
@@ -386,7 +400,7 @@ export class DropboxClient implements CloudStoragePort {
 
     try {
       const created = await this.rpc<{ url: string }>('sharing/create_shared_link_with_settings', {
-        path,
+        path: apiPath,
         settings: {
           requested_visibility: 'public',
           access: 'viewer',
@@ -397,7 +411,7 @@ export class DropboxClient implements CloudStoragePort {
       if (error instanceof StorageError && error.message.includes('shared_link_already_exists')) {
         const retryLinks = await this.rpc<{ links: Array<{ url: string }> }>(
           'sharing/list_shared_links',
-          { path },
+          { path: apiPath },
         );
         const found = retryLinks.links[0]?.url;
         if (found) {

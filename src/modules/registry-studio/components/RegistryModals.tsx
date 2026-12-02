@@ -4,7 +4,12 @@ import {
   MODULE_TYPE_SPECS,
   parseModuleFileName,
 } from '@/domain/mybible/moduleTypes';
-import { getTodayIsoDate } from '@/domain/mybible/registryHelpers';
+import {
+  getTodayIsoDate,
+  joinDropboxPath,
+  normalizeDropboxFolder,
+  normalizeRegistryFileName,
+} from '@/domain/mybible/registryHelpers';
 import type {
   ExtraModuleRegistry,
   RegistryModuleEntry,
@@ -29,14 +34,32 @@ export function CreateRegistryModal({
   isSubmitting: boolean;
 }) {
   const { t } = useTranslation();
-  const [folder, setFolder] = useState('/MyBible');
-  const [fileName, setFileName] = useState('MyModules.registry.json');
+  const [folder, setFolder] = useState('MyBible');
+  const [baseName, setBaseName] = useState('MyModules');
   const [description, setDescription] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setFolder('MyBible');
+      setBaseName('MyModules');
+      setDescription('');
+    }
+  }, [open]);
+
+  const normalizedFolder = normalizeDropboxFolder(folder);
+  const resolvedFileName = normalizeRegistryFileName(baseName);
+  const previewPath = resolvedFileName
+    ? joinDropboxPath(normalizedFolder, resolvedFileName)
+    : joinDropboxPath(normalizedFolder, '….registry.json');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!fileName.trim() || !description.trim()) return;
-    await onSubmit({ folder, fileName, description });
+    if (!resolvedFileName || !description.trim()) return;
+    await onSubmit({
+      folder: normalizedFolder,
+      fileName: resolvedFileName,
+      description: description.trim(),
+    });
   };
 
   return (
@@ -47,36 +70,70 @@ export function CreateRegistryModal({
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="create-registry-folder"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.createPathLabel')}
           </label>
-          <input
-            type="text"
-            value={folder}
-            onChange={(e) => setFolder(e.target.value)}
-            placeholder="/MyBible"
-            className={`${INPUT_CLASS} font-mono`}
-          />
+          <div className="flex items-stretch overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] focus-within:border-[var(--accent-primary)]">
+            <span
+              aria-hidden="true"
+              className="flex items-center border-e border-[var(--border-structural)] bg-[var(--bg-subtle)] px-3 font-mono text-sm text-[var(--text-muted)] select-none"
+            >
+              /
+            </span>
+            <input
+              id="create-registry-folder"
+              type="text"
+              value={folder}
+              onChange={(e) => setFolder(e.target.value.replace(/^\/+/, ''))}
+              placeholder="MyBible"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="create-registry-filename"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.createFileNameLabel')}
           </label>
-          <input
-            type="text"
-            required
-            value={fileName}
-            onChange={(e) => setFileName(e.target.value)}
-            className={`${INPUT_CLASS} font-mono`}
-          />
+          <div className="flex items-stretch overflow-hidden rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] focus-within:border-[var(--accent-primary)]">
+            <input
+              id="create-registry-filename"
+              type="text"
+              required
+              value={baseName}
+              onChange={(e) =>
+                setBaseName(e.target.value.replace(/\.registry\.json$/i, ''))
+              }
+              placeholder="MyModules"
+              className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+            <span
+              aria-hidden="true"
+              className="flex items-center border-s border-[var(--border-structural)] bg-[var(--bg-subtle)] px-3 font-mono text-xs sm:text-sm text-[var(--text-muted)] select-none"
+            >
+              .registry.json
+            </span>
+          </div>
+          <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+            {previewPath}
+          </p>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="create-registry-description"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.createDescLabel')}
           </label>
           <input
+            id="create-registry-description"
             type="text"
             required
             value={description}
@@ -89,7 +146,7 @@ export function CreateRegistryModal({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
+          <Button type="submit" variant="primary" disabled={isSubmitting || !resolvedFileName}>
             {isSubmitting ? t('registry.saving') : t('common.create')}
           </Button>
         </div>

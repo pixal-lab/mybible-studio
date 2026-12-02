@@ -22,8 +22,15 @@ export interface RegistryAuditReport {
   entryDiagnostics: RegistryEntryDiagnostic[];
 }
 
+export function normalizeDropboxFolder(folder: string): string {
+  return folder
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+}
+
 export function getRegistryParentFolder(registryPath: string): string {
-  const normalized = registryPath.trim();
+  const normalized = registryPath.trim().replace(/\\/g, '/');
   const lastSlash = normalized.lastIndexOf('/');
   if (lastSlash <= 0) {
     return '';
@@ -32,9 +39,19 @@ export function getRegistryParentFolder(registryPath: string): string {
 }
 
 export function joinDropboxPath(folder: string, fileName: string): string {
-  const cleanFolder = folder.replace(/\/+$/, '');
-  const cleanFile = fileName.replace(/^\/+/, '');
-  return cleanFolder ? `${cleanFolder}/${cleanFile}` : `/${cleanFile}`;
+  const cleanFolder = normalizeDropboxFolder(folder);
+  const cleanFile = fileName.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+  return cleanFolder ? `/${cleanFolder}/${cleanFile}` : `/${cleanFile}`;
+}
+
+export function normalizeRegistryFileName(rawName: string): string {
+  const clean = rawName
+    .trim()
+    .replace(/\.registry\.json$/i, '')
+    .replace(/\.json$/i, '')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .trim();
+  return clean ? `${clean}.registry.json` : '';
 }
 
 export function auditRegistryDocument(registry: ExtraModuleRegistry): RegistryAuditReport {
