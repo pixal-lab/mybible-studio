@@ -94,7 +94,21 @@
   "registry": {
     "title": "Gestor Universal de Registros",
     "subtitle": "Administra tus archivos *.registry.json en Dropbox con respaldo local en IndexedDB y control optimista de versión (rev).",
-    "selectRegistry": "Archivo de registro",
+    "selectRegistry": "Archivo de registro activo",
+    "switchRegistry": "Cambiar registro ({{count}})",
+    "switcherTitle": "Cambiar de registro",
+    "switcherSearch": "Buscar por nombre o carpeta…",
+    "activeLabel": "Activo",
+    "unsavedLabel": "Sin guardar",
+    "rootFolder": "/ (Raíz)",
+    "allFolders": "Todo Dropbox (/)",
+    "folderFilterLabel": "Carpeta explorada",
+    "emptyFolderFiles": "No hay archivos .zip ni .SQLite3 en esta carpeta.",
+    "unsavedModal": {
+      "title": "Cambios sin guardar",
+      "description": "Tienes modificaciones pendientes en \"{{name}}\". Si cambias ahora sin guardar en Dropbox, se perderán esos cambios locales.",
+      "discardAndSwitch": "Descartar y cambiar"
+    },
     "noRegistriesFound": "No se encontraron archivos *.registry.json en tu Dropbox.",
     "createRegistry": "Nuevo registro",
     "createRegistryTitle": "Crear nuevo registro",

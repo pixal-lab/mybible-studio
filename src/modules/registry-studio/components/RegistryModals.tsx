@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Folder, FolderPlus, Search } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   MODULE_TYPE_SPECS,
   parseModuleFileName,
 } from '@/domain/mybible/moduleTypes';
 import {
+  getRegistryParentFolder,
   getTodayIsoDate,
   joinDropboxPath,
   normalizeDropboxFolder,
@@ -16,6 +18,7 @@ import type {
 } from '@/domain/mybible/registrySchema';
 import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
 import type { RegistrySnapshotRecord } from '@/infrastructure/persistence/indexedDbStore';
+import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
 import { ModalDialog } from '@/ui/primitives/ModalDialog';
 
@@ -420,6 +423,159 @@ export function ConflictResolutionModal({
             {t('registry.conflictModal.overwriteRemote')}
           </Button>
         </div>
+      </div>
+    </ModalDialog>
+  );
+}
+
+export function RegistrySwitcherModal({
+  open,
+  onOpenChange,
+  registries,
+  activePath,
+  onSelect,
+  onCreateNew,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  registries: CloudFileEntry[];
+  activePath: string | null;
+  onSelect: (path: string) => void;
+  onCreateNew: () => void;
+}) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (open) setQuery('');
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return registries;
+    return registries.filter((f) => f.pathDisplay.toLowerCase().includes(q));
+  }, [query, registries]);
+
+  return (
+    <ModalDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('registry.switcherTitle')}
+      maxWidthClass="max-w-xl"
+    >
+      <div className="space-y-4">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('registry.switcherSearch')}
+            className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] ps-9 pe-3.5 py-2.5 text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+          />
+        </div>
+
+        {filtered.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
+            {t('registry.noRegistriesFound')}
+          </p>
+        ) : (
+          <ul className="max-h-72 divide-y divide-[var(--border-structural)] overflow-y-auto rounded-xl border border-[var(--border-structural)]">
+            {filtered.map((file) => {
+              const isActive = file.pathDisplay === activePath;
+              const folder = getRegistryParentFolder(file.pathDisplay);
+              return (
+                <li key={file.pathLower}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      if (!isActive) onSelect(file.pathDisplay);
+                    }}
+                    className={[
+                      'flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-start cursor-pointer',
+                      'transition-[background-color] duration-[var(--duration-quick)]',
+                      isActive
+                        ? 'bg-[var(--accent-subtle)]'
+                        : 'hover:bg-[var(--bg-subtle)]',
+                    ].join(' ')}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate font-mono text-sm font-semibold text-[var(--text-primary)]">
+                        {file.name}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                        <Folder className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="truncate font-mono">
+                          {folder || t('registry.rootFolder')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {isActive && (
+                      <Badge tone="accent">
+                        <Check className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
+                        <span>{t('registry.activeLabel')}</span>
+                      </Badge>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div className="flex justify-end pt-1">
+          <Button
+            variant="secondary"
+            iconPosition="leading"
+            onClick={() => {
+              onOpenChange(false);
+              onCreateNew();
+            }}
+          >
+            <FolderPlus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t('registry.createRegistry')}</span>
+          </Button>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}
+
+export function UnsavedSwitchModal({
+  open,
+  registryName,
+  onCancel,
+  onDiscardAndSwitch,
+}: {
+  open: boolean;
+  registryName: string;
+  onCancel: () => void;
+  onDiscardAndSwitch: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <ModalDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
+      title={t('registry.unsavedModal.title')}
+      description={t('registry.unsavedModal.description', { name: registryName })}
+    >
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        <Button variant="ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button variant="primary" onClick={onDiscardAndSwitch}>
+          {t('registry.unsavedModal.discardAndSwitch')}
+        </Button>
       </div>
     </ModalDialog>
   );

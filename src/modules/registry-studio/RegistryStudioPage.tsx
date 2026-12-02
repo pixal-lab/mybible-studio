@@ -1,10 +1,13 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Check,
   CloudUpload,
   Copy,
   Edit3,
   ExternalLink,
+  FileJson2,
+  Folder,
   FolderPlus,
   History,
   Link2,
@@ -40,7 +43,9 @@ import {
   CreateRegistryModal,
   DeleteFileModal,
   RegistryEntryModal,
+  RegistrySwitcherModal,
   SnapshotsModal,
+  UnsavedSwitchModal,
 } from '@/modules/registry-studio/components/RegistryModals';
 import {
   useDropboxFilesQuery,
@@ -84,6 +89,7 @@ export function RegistryStudioPage() {
 
   const [activeTab, setActiveTab] = useState<'modules' | 'files'>('modules');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedFolder, setSelectedFolder] = useState<string>('__ALL__');
   const [loadingRegistryPath, setLoadingRegistryPath] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -93,6 +99,8 @@ export function RegistryStudioPage() {
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [switcherModalOpen, setSwitcherModalOpen] = useState(false);
+  const [pendingSwitchPath, setPendingSwitchPath] = useState<string | null>(null);
   const [snapshotsModalOpen, setSnapshotsModalOpen] = useState(false);
   const [entryModalState, setEntryModalState] = useState<{
     open: boolean;
@@ -145,19 +153,40 @@ export function RegistryStudioPage() {
     t,
   ]);
 
+  const activeRegistryPath = activeRegistry?.path ?? null;
+
+  // Keep default folder browser aligned when switching active registry
+  useEffect(() => {
+    if (!activeRegistryPath) return;
+    const parent = getRegistryParentFolder(activeRegistryPath);
+    setSelectedFolder(parent || '__ALL__');
+  }, [activeRegistryPath]);
+
+  const availableFolders = useMemo(() => {
+    const folders = new Set<string>();
+    for (const entry of filesQuery.data ?? []) {
+      if (entry.tag === 'folder') {
+        folders.add(entry.pathDisplay);
+      } else {
+        const parent = getRegistryParentFolder(entry.pathDisplay);
+        if (parent) folders.add(parent);
+      }
+    }
+    return Array.from(folders).sort((a, b) => a.localeCompare(b));
+  }, [filesQuery.data]);
+
   const folderModuleFiles = useMemo(() => {
-    if (!filesQuery.data || !activeRegistry) return [];
-    const parentFolder = getRegistryParentFolder(activeRegistry.path).toLowerCase();
+    if (!filesQuery.data) return [];
     return filesQuery.data
       .filter((f) => {
         if (f.tag !== 'file') return false;
         const lowerName = f.name.toLowerCase();
         if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.sqlite3')) return false;
-        if (!parentFolder) return true;
-        return f.pathLower.startsWith(`${parentFolder}/`);
+        if (selectedFolder === '__ALL__') return true;
+        return f.pathLower.startsWith(`${selectedFolder.toLowerCase()}/`);
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [activeRegistry, filesQuery.data]);
+  }, [filesQuery.data, selectedFolder]);
 
   const registeredNamesSet = useMemo(() => {
     const set = new Set<string>();
@@ -217,7 +246,7 @@ export function RegistryStudioPage() {
     );
   }
 
-  const handleSelectRegistry = async (path: string) => {
+  const performSelectRegistry = async (path: string) => {
     setLoadingRegistryPath(path);
     try {
       await loadRegistryFromDropbox(path);
@@ -230,6 +259,15 @@ export function RegistryStudioPage() {
     } finally {
       setLoadingRegistryPath(null);
     }
+  };
+
+  const requestSelectRegistry = (path: string) => {
+    if (activeRegistry && path === activeRegistry.path) return;
+    if (activeRegistry?.isDirty) {
+      setPendingSwitchPath(path);
+      return;
+    }
+    void performSelectRegistry(path);
   };
 
   const handleSave = async (overrideRev?: string) => {
@@ -430,67 +468,117 @@ export function RegistryStudioPage() {
         </div>
       )}
 
-      {/* Selector bar */}
-      <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      {/* Active registry & switcher bar */}
+      <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <label
-              htmlFor="registry-selector"
-              className="block text-xs font-medium text-[var(--text-secondary)]"
-            >
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
               {t('registry.selectRegistry')}
-            </label>
+            </span>
             {filesQuery.isLoading ? (
               <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
             ) : registryFiles.length === 0 ? (
-              <p className="py-2 text-sm text-[var(--text-secondary)]">
+              <p className="py-1 text-sm text-[var(--text-secondary)]">
                 {t('registry.noRegistriesFound')}
               </p>
-            ) : (
-              <select
-                id="registry-selector"
-                value={activeRegistry?.path ?? ''}
-                onChange={(e) => void handleSelectRegistry(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)]"
-              >
-                {registryFiles.map((file) => (
-                  <option key={file.pathLower} value={file.pathDisplay}>
-                    {file.pathDisplay}
-                  </option>
-                ))}
-              </select>
-            )}
+            ) : activeRegistry ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex min-w-0 items-center gap-2">
+                  <FileJson2
+                    className="size-4.5 shrink-0 text-[var(--accent-primary)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="break-all font-mono text-base font-semibold text-[var(--text-primary)]">
+                    {activeRegistry.data.file_name}
+                  </span>
+                </div>
+                <Badge>
+                  <Folder className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="font-mono">
+                    {getRegistryParentFolder(activeRegistry.path) || t('registry.rootFolder')}
+                  </span>
+                </Badge>
+                {activeRegistry.isDirty && (
+                  <Badge tone="warning">{t('registry.unsavedLabel')}</Badge>
+                )}
+              </div>
+            ) : null}
           </div>
 
-          {activeRegistry && (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {registryFiles.length > 0 && (
               <Button
                 variant="secondary"
                 iconPosition="leading"
-                onClick={() => setSnapshotsModalOpen(true)}
+                onClick={() => setSwitcherModalOpen(true)}
               >
-                <History className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <ArrowLeftRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 <span className="tabular-nums">
-                  {t('registry.snapshotsBtn', { count: snapshotsQuery.data?.length ?? 0 })}
+                  {t('registry.switchRegistry', { count: registryFiles.length })}
                 </span>
               </Button>
+            )}
 
-              <Button
-                variant="primary"
-                iconPosition="leading"
-                disabled={isSaving || !activeRegistry.isDirty}
-                onClick={() => void handleSave()}
-              >
-                {isSaving ? (
-                  <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <CloudUpload className="size-4" strokeWidth={2} aria-hidden="true" />
-                )}
-                <span>{isSaving ? t('registry.saving') : t('registry.saveRegistry')}</span>
-              </Button>
-            </div>
-          )}
+            {activeRegistry && (
+              <>
+                <Button
+                  variant="secondary"
+                  iconPosition="leading"
+                  onClick={() => setSnapshotsModalOpen(true)}
+                >
+                  <History className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {t('registry.snapshotsBtn', { count: snapshotsQuery.data?.length ?? 0 })}
+                  </span>
+                </Button>
+
+                <Button
+                  variant="primary"
+                  iconPosition="leading"
+                  disabled={isSaving || !activeRegistry.isDirty}
+                  onClick={() => void handleSave()}
+                >
+                  {isSaving ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <CloudUpload className="size-4" strokeWidth={2} aria-hidden="true" />
+                  )}
+                  <span>{isSaving ? t('registry.saving') : t('registry.saveRegistry')}</span>
+                </Button>
+              </>
+            )}
+          </div>
         </div>
+
+        {/* Quick-switch strip when 2..5 registries exist */}
+        {registryFiles.length > 1 && registryFiles.length <= 5 && (
+          <div className="flex flex-wrap gap-2 border-t border-[var(--border-structural)] pt-3">
+            {registryFiles.map((file) => {
+              const isCurrent = file.pathDisplay === activeRegistry?.path;
+              const folder = getRegistryParentFolder(file.pathDisplay);
+              return (
+                <button
+                  key={file.pathLower}
+                  type="button"
+                  onClick={() => requestSelectRegistry(file.pathDisplay)}
+                  className={[
+                    'inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-1.5 text-xs cursor-pointer',
+                    'transition-[background-color,color,box-shadow] duration-[var(--duration-quick)]',
+                    isCurrent
+                      ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold shadow-[var(--shadow-border)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
+                >
+                  <span className="font-mono">{file.name}</span>
+                  <span className="opacity-70 font-mono">
+                    {folder || '/'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {loadingRegistryPath && (
           <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
@@ -847,74 +935,122 @@ export function RegistryStudioPage() {
               </>
             )
           ) : (
-            <ul className="divide-y divide-[var(--border-structural)] rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
-              {filteredCloudFiles.map((file) => {
-                const isRegistered = registeredNamesSet.has(file.name.toLowerCase());
-                const parsed = parseModuleFileName(file.name);
-                const isBusy = busyFileActionPath === file.pathDisplay;
-
-                return (
-                  <li
-                    key={file.pathLower}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+            <div className="space-y-3">
+              {/* Folder filter bar */}
+              <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                  <Folder className="size-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t('registry.folderFilterLabel')}:</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolder('__ALL__')}
+                    className={[
+                      'min-h-9 rounded-lg px-3 py-1 font-mono text-xs cursor-pointer transition-[background-color,color]',
+                      selectedFolder === '__ALL__'
+                        ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                    ].join(' ')}
                   >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="break-all font-mono text-xs font-semibold text-[var(--text-primary)]">
-                          {file.name}
-                        </span>
-                        {parsed && (
-                          <Badge tone="accent">{t(`moduleTypes.${parsed.moduleType}`)}</Badge>
-                        )}
-                        <Badge tone={isRegistered ? 'success' : 'warning'}>
-                          {isRegistered ? t('registry.registeredLabel') : t('registry.orphanLabel')}
-                        </Badge>
-                      </div>
-                      <p className="truncate font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                        {file.pathDisplay} · {formatBytes(file.size)}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="secondary"
-                        iconPosition="leading"
-                        disabled={isBusy}
-                        onClick={() => void handleInspectFile(file)}
-                      >
-                        {isBusy ? (
-                          <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <SearchCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                        )}
-                        <span>{t('registry.actions.inspect')}</span>
-                      </Button>
-
-                      {!isRegistered && (
-                        <Button
-                          variant="primary"
-                          iconPosition="leading"
-                          disabled={isBusy}
-                          onClick={() => void handleRegisterCloudFile(file)}
-                        >
-                          <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
-                          <span>{t('registry.actions.registerFile')}</span>
-                        </Button>
-                      )}
-
+                    {t('registry.allFolders')}
+                  </button>
+                  {availableFolders.map((folder) => {
+                    const active = selectedFolder === folder;
+                    return (
                       <button
+                        key={folder}
                         type="button"
-                        aria-label={t('registry.actions.deleteFromDropbox')}
-                        onClick={() => setDeleteTarget(file)}
-                        className="inline-flex size-11 md:size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)] cursor-pointer"
+                        onClick={() => setSelectedFolder(folder)}
+                        className={[
+                          'min-h-9 rounded-lg px-3 py-1 font-mono text-xs cursor-pointer transition-[background-color,color]',
+                          active
+                            ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                            : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                        ].join(' ')}
                       >
-                        <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                        {folder}
                       </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {filteredCloudFiles.length === 0 ? (
+                <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-secondary)]">
+                  {t('registry.emptyFolderFiles')}
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--border-structural)] rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
+                  {filteredCloudFiles.map((file) => {
+                    const isRegistered = registeredNamesSet.has(file.name.toLowerCase());
+                    const parsed = parseModuleFileName(file.name);
+                    const isBusy = busyFileActionPath === file.pathDisplay;
+
+                    return (
+                      <li
+                        key={file.pathLower}
+                        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="break-all font-mono text-xs font-semibold text-[var(--text-primary)]">
+                              {file.name}
+                            </span>
+                            {parsed && (
+                              <Badge tone="accent">{t(`moduleTypes.${parsed.moduleType}`)}</Badge>
+                            )}
+                            <Badge tone={isRegistered ? 'success' : 'warning'}>
+                              {isRegistered ? t('registry.registeredLabel') : t('registry.orphanLabel')}
+                            </Badge>
+                          </div>
+                          <p className="truncate font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                            {file.pathDisplay} · {formatBytes(file.size)}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            iconPosition="leading"
+                            disabled={isBusy}
+                            onClick={() => void handleInspectFile(file)}
+                          >
+                            {isBusy ? (
+                              <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
+                            ) : (
+                              <SearchCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                            <span>{t('registry.actions.inspect')}</span>
+                          </Button>
+
+                          {!isRegistered && (
+                            <Button
+                              variant="primary"
+                              iconPosition="leading"
+                              disabled={isBusy}
+                              onClick={() => void handleRegisterCloudFile(file)}
+                            >
+                              <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+                              <span>{t('registry.actions.registerFile')}</span>
+                            </Button>
+                          )}
+
+                          <button
+                            type="button"
+                            aria-label={t('registry.actions.deleteFromDropbox')}
+                            onClick={() => setDeleteTarget(file)}
+                            className="inline-flex size-11 md:size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)] cursor-pointer"
+                          >
+                            <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           )}
         </section>
       )}
@@ -991,6 +1127,26 @@ export function RegistryStudioPage() {
         onOpenChange={setSnapshotsModalOpen}
         snapshots={snapshotsQuery.data ?? []}
         onRestore={handleRestoreSnapshot}
+      />
+
+      <RegistrySwitcherModal
+        open={switcherModalOpen}
+        onOpenChange={setSwitcherModalOpen}
+        registries={registryFiles}
+        activePath={activeRegistry?.path ?? null}
+        onSelect={requestSelectRegistry}
+        onCreateNew={() => setCreateModalOpen(true)}
+      />
+
+      <UnsavedSwitchModal
+        open={Boolean(pendingSwitchPath)}
+        registryName={activeRegistry?.data.file_name ?? ''}
+        onCancel={() => setPendingSwitchPath(null)}
+        onDiscardAndSwitch={() => {
+          const target = pendingSwitchPath;
+          setPendingSwitchPath(null);
+          if (target) void performSelectRegistry(target);
+        }}
       />
     </div>
   );

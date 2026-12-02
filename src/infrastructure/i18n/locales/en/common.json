@@ -94,7 +94,21 @@
   "registry": {
     "title": "Universal Registry Manager",
     "subtitle": "Manage *.registry.json files on Dropbox with local IndexedDB backups and optimistic revision (rev) locking.",
-    "selectRegistry": "Registry file",
+    "selectRegistry": "Active registry file",
+    "switchRegistry": "Switch registry ({{count}})",
+    "switcherTitle": "Switch registry",
+    "switcherSearch": "Search by filename or folder…",
+    "activeLabel": "Active",
+    "unsavedLabel": "Unsaved",
+    "rootFolder": "/ (Root)",
+    "allFolders": "All Dropbox (/)",
+    "folderFilterLabel": "Browsing folder",
+    "emptyFolderFiles": "No .zip or .SQLite3 files found in this folder.",
+    "unsavedModal": {
+      "title": "Unsaved changes",
+      "description": "You have unsaved edits in \"{{name}}\". Switching now without saving to Dropbox will discard those local changes.",
+      "discardAndSwitch": "Discard and switch"
+    },
     "noRegistriesFound": "No *.registry.json files were found in your Dropbox.",
     "createRegistry": "New registry",
     "createRegistryTitle": "Create new registry",
