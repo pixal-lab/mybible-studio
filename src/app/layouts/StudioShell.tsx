@@ -2,26 +2,31 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookOpen,
   CalendarRange,
+  Cloud,
   CloudOff,
   Database,
   FolderSync,
   LayoutDashboard,
+  Loader2,
+  LogOut,
   Menu,
   Moon,
   SearchCheck,
   Sun,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useAppStore } from '@/application/stores/useAppStore';
+import { useSessionStore } from '@/application/stores/useSessionStore';
+import { useToastStore } from '@/application/stores/useToastStore';
+import { ToastStack } from '@/ui/primitives/ToastStack';
 
 interface NavItemConfig {
   to: string;
   labelKey: string;
   icon: typeof LayoutDashboard;
-  disabled?: boolean;
 }
 
 const CORE_NAV_ITEMS: readonly NavItemConfig[] = [
@@ -105,21 +110,54 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function StudioShell({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useAppStore();
+  const tokens = useSessionStore((s) => s.tokens);
+  const account = useSessionStore((s) => s.account);
+  const isConnecting = useSessionStore((s) => s.isConnecting);
+  const authError = useSessionStore((s) => s.authError);
+  const connect = useSessionStore((s) => s.connect);
+  const disconnect = useSessionStore((s) => s.disconnect);
+  const clearError = useSessionStore((s) => s.clearError);
+  const loadAccountProfile = useSessionStore((s) => s.loadAccountProfile);
+  const pushToast = useToastStore((s) => s.push);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const currentLang = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'es';
+  const isConnected = Boolean(tokens?.accessToken);
+
+  useEffect(() => {
+    if (tokens && !account) {
+      void loadAccountProfile();
+    }
+  }, [tokens, account, loadAccountProfile]);
+
+  useEffect(() => {
+    if (authError) {
+      pushToast({
+        tone: 'error',
+        title: t('dropbox.errors.authFailed'),
+        description: authError,
+      });
+      clearError();
+    }
+  }, [authError, clearError, pushToast, t]);
 
   const handleLanguageSwitch = (lang: 'es' | 'en') => {
     void i18n.changeLanguage(lang);
   };
 
+  const handleDisconnect = () => {
+    disconnect();
+    pushToast({ tone: 'info', title: t('dropbox.disconnectedToast') });
+  };
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header
-        className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 md:px-5"
+        className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 md:px-5"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <Dialog.Trigger asChild>
               <button
@@ -169,13 +207,39 @@ export function StudioShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <div
-            className="hidden sm:inline-flex min-h-9 items-center gap-2 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]"
-            title={t('topbar.dropbox.disconnected')}
-          >
-            <CloudOff className="size-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
-            <span>{t('topbar.dropbox.disconnected')}</span>
-          </div>
+          {isConnected ? (
+            <div className="inline-flex items-center gap-1 rounded-full bg-[var(--status-success-bg)] ps-3 pe-1 py-1 text-xs font-medium text-[var(--status-success)]">
+              <Cloud className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span className="hidden sm:inline max-w-36 truncate">
+                {account?.displayName ?? t('topbar.dropbox.connected')}
+              </span>
+              <button
+                type="button"
+                onClick={handleDisconnect}
+                aria-label={t('topbar.dropbox.disconnect')}
+                title={t('topbar.dropbox.disconnect')}
+                className="inline-flex size-8 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <LogOut className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void connect()}
+              disabled={isConnecting}
+              className="inline-flex min-h-10 sm:min-h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:not-disabled:scale-[0.96] disabled:opacity-60"
+            >
+              {isConnecting ? (
+                <Loader2 className="size-3.5 animate-spin" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <CloudOff className="size-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {isConnecting ? t('topbar.dropbox.connecting') : t('topbar.dropbox.connect')}
+              </span>
+            </button>
+          )}
 
           <div
             role="group"
@@ -244,6 +308,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
           <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
         </main>
       </div>
+
+      <ToastStack />
     </div>
   );
 }

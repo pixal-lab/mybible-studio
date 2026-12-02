@@ -1,8 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StudioShell } from '@/app/layouts/StudioShell';
+import { AuthCompletePage } from '@/app/pages/AuthCompletePage';
 import { HomePage } from '@/app/pages/HomePage';
 import { MilestonePlaceholderPage } from '@/app/pages/MilestonePlaceholderPage';
+
+const RegistryStudioPage = lazy(() =>
+  import('@/modules/registry-studio/RegistryStudioPage').then((m) => ({
+    default: m.RegistryStudioPage,
+  })),
+);
+
+const InspectorPage = lazy(() =>
+  import('@/modules/inspector/InspectorPage').then((m) => ({
+    default: m.InspectorPage,
+  })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -13,51 +27,38 @@ const queryClient = new QueryClient({
   },
 });
 
+function RouteSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="h-8 w-64 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+      <div className="h-40 w-full animate-pulse rounded-2xl bg-[var(--bg-subtle)]" />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <HashRouter>
         <StudioShell>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route
-              path="/registry"
-              element={
-                <MilestonePlaceholderPage
-                  titleKey="placeholders.registry.title"
-                  descriptionKey="placeholders.registry.description"
-                />
-              }
-            />
-            <Route
-              path="/inspector"
-              element={
-                <MilestonePlaceholderPage
-                  titleKey="placeholders.inspector.title"
-                  descriptionKey="placeholders.inspector.description"
-                />
-              }
-            />
-            <Route
-              path="/plans"
-              element={
-                <MilestonePlaceholderPage
-                  titleKey="placeholders.plans.title"
-                  descriptionKey="placeholders.plans.description"
-                />
-              }
-            />
-            <Route
-              path="/auth/complete"
-              element={
-                <MilestonePlaceholderPage
-                  titleKey="placeholders.authComplete.title"
-                  descriptionKey="placeholders.authComplete.description"
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<RouteSkeleton />}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/registry" element={<RegistryStudioPage />} />
+              <Route path="/inspector" element={<InspectorPage />} />
+              <Route
+                path="/plans"
+                element={
+                  <MilestonePlaceholderPage
+                    titleKey="placeholders.plans.title"
+                    descriptionKey="placeholders.plans.description"
+                  />
+                }
+              />
+              <Route path="/auth/complete" element={<AuthCompletePage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </StudioShell>
       </HashRouter>
     </QueryClientProvider>

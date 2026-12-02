@@ -7,12 +7,56 @@ export interface ValidationIssue {
   params?: Record<string, string | number>;
 }
 
+export interface SqliteDeepInspectionMetrics {
+  /** Plan checks */
+  planNullEndChapterCount?: number;
+  planInvalidDayCount?: number;
+  planInvalidEveningCount?: number;
+  planChapterOrderErrorCount?: number;
+  planSampleRows?: Array<{
+    day: number;
+    evening: number;
+    item: number;
+    book_number: number;
+    start_chapter: number;
+    start_verse: number | null;
+    end_chapter: number;
+    end_verse: number | null;
+  }>;
+
+  /** Devotions checks */
+  devotionsInvalidDayCount?: number;
+  devotionsForbiddenHtmlCount?: number;
+  devotionsSampleDays?: Array<{ day: number; preview: string }>;
+
+  /** Bible checks */
+  bibleOrphanVerseBookCount?: number;
+  bibleHasPbTag?: boolean;
+  bibleInvalidStrongTagCount?: number;
+
+  /** Commentaries checks */
+  commentariesFootnoteWithChapterToCount?: number;
+}
+
+export interface BundleEntrySummary {
+  path: string;
+  size: number;
+  kind: 'sqlite' | 'font' | 'theme' | 'bookmark' | 'note' | 'other';
+  sqliteValidation?: ModuleInspectionSummary;
+}
+
 export interface ModuleInspectionSummary {
+  fileName: string;
   moduleType: MyBibleModuleType;
+  detectedBy: 'filename' | 'schema' | 'bundle';
+  sqliteVersion?: string;
   tables: string[];
   indexes: string[];
   info: Record<string, string>;
   rowCounts: Record<string, number>;
+  deepMetrics?: SqliteDeepInspectionMetrics;
+  zipEntries?: string[];
+  bundleEntries?: BundleEntrySummary[];
   issues: ValidationIssue[];
 }
 
@@ -26,6 +70,6 @@ export interface ModuleAdapter<TModel = unknown> {
     readonly create: boolean;
     readonly edit: boolean;
   };
-  validateSummary?(summary: ModuleInspectionSummary): ValidationIssue[];
+  validateSummary(summary: ModuleInspectionSummary): ValidationIssue[];
   createEmptyModel?(): TModel;
 }

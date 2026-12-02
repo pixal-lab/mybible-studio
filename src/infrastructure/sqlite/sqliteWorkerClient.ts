@@ -1,6 +1,8 @@
 import * as Comlink from 'comlink';
 import type { SqliteWorkerApi } from './sqlite.worker';
 
+export type { SqliteWorkerApi };
+
 let workerInstance: Worker | null = null;
 let proxyInstance: Comlink.Remote<SqliteWorkerApi> | null = null;
 let initializedBase = false;

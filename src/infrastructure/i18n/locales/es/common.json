@@ -23,7 +23,8 @@
       "connected": "Dropbox conectado",
       "disconnected": "Dropbox sin conexión",
       "connect": "Conectar Dropbox",
-      "connecting": "Conectando…"
+      "connecting": "Conectando…",
+      "disconnect": "Desconectar"
     }
   },
   "common": {
@@ -32,10 +33,43 @@
     "cancel": "Cancelar",
     "save": "Guardar",
     "close": "Cerrar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "create": "Crear",
+    "search": "Buscar",
+    "refresh": "Actualizar",
     "status": {
       "ready": "Listo",
       "pending": "Pendiente",
       "error": "Error"
+    }
+  },
+  "moduleTypes": {
+    "bible": "Biblia",
+    "dictionary": "Diccionario",
+    "subheadings": "Subtítulos",
+    "crossreferences": "Referencias cruzadas",
+    "commentaries": "Comentarios",
+    "plan": "Plan de lectura",
+    "devotions": "Devocional diario",
+    "bundle": "Paquete (.bundle)"
+  },
+  "dropbox": {
+    "connectedToast": "Sesión de Dropbox conectada",
+    "disconnectedToast": "Sesión de Dropbox cerrada",
+    "connectPromptTitle": "Conecta tu cuenta de Dropbox",
+    "connectPromptDesc": "Autoriza MyBible Studio mediante OAuth2 PKCE (sin servidor intermedio) para administrar tus archivos *.registry.json y módulos en tu propia nube.",
+    "errors": {
+      "authFailed": "No se pudo completar la conexión con Dropbox",
+      "UNAUTHORIZED": "Tu sesión de Dropbox no es válida o expiró. Vuelve a conectar.",
+      "EXPIRED_REFRESH": "El token de renovación expiró. Reconecta tu cuenta de Dropbox.",
+      "CONFLICT_REV": "El archivo fue modificado remotamente en Dropbox (conflicto de revisión).",
+      "NOT_FOUND": "No se encontró el archivo o carpeta solicitada en Dropbox.",
+      "RATE_LIMITED": "Dropbox limitó temporalmente las peticiones. Intenta en unos segundos.",
+      "NETWORK_OFFLINE": "Sin conexión de red con la API de Dropbox.",
+      "QUOTA_EXCEEDED": "Tu cuenta de Dropbox alcanzó su límite de almacenamiento.",
+      "MISSING_APP_KEY": "Falta configurar VITE_DROPBOX_APP_KEY.",
+      "UNKNOWN": "Error inesperado al comunicarse con Dropbox."
     }
   },
   "home": {
@@ -57,15 +91,145 @@
       "error": "Error en diagnóstico: {{message}}"
     }
   },
+  "registry": {
+    "title": "Gestor Universal de Registros",
+    "subtitle": "Administra tus archivos *.registry.json en Dropbox con respaldo local en IndexedDB y control optimista de versión (rev).",
+    "selectRegistry": "Archivo de registro",
+    "noRegistriesFound": "No se encontraron archivos *.registry.json en tu Dropbox.",
+    "createRegistry": "Nuevo registro",
+    "createRegistryTitle": "Crear nuevo *.registry.json",
+    "createPathLabel": "Carpeta destino en Dropbox",
+    "createFileNameLabel": "Nombre del archivo (.registry.json)",
+    "createDescLabel": "Descripción visible en MyBible",
+    "saveRegistry": "Guardar en Dropbox",
+    "saving": "Guardando…",
+    "savedToast": "Registro guardado en Dropbox (rev {{rev}})",
+    "selfUrlLabel": "URL pública directa del registro",
+    "generateSelfUrl": "Generar / reparar enlace",
+    "copyUrl": "Copiar enlace",
+    "copiedUrl": "Enlace copiado al portapapeles",
+    "snapshotsBtn": "Historial local ({{count}})",
+    "snapshotsTitle": "Respaldos automáticos en IndexedDB",
+    "snapshotsEmpty": "Aún no hay respaldos locales para este registro.",
+    "restoreSnapshot": "Cargar respaldo",
+    "snapshotRestored": "Respaldo cargado en el editor (recuerda guardar en Dropbox para publicarlo)",
+    "modulesTab": "Módulos registrados ({{count}})",
+    "cloudFilesTab": "Archivos en carpeta ({{count}})",
+    "filterPlaceholder": "Buscar por nombre o descripción…",
+    "addManual": "Registrar URL manual",
+    "fixIssues": "Normalizar registro",
+    "issuesFixedToast": "Se normalizaron enlaces y campos según la especificación oficial",
+    "emptyModules": "Este registro aún no tiene módulos. Sube o selecciona un archivo desde la pestaña de archivos o el Inspector Universal.",
+    "columns": {
+      "fileName": "Archivo / Tipo",
+      "description": "Descripción",
+      "language": "Idioma",
+      "updated": "Actualización",
+      "actions": "Acciones"
+    },
+    "actions": {
+      "inspect": "Inspeccionar",
+      "edit": "Editar entrada",
+      "removeFromRegistry": "Quitar del registro",
+      "registerFile": "Registrar",
+      "deleteFromDropbox": "Eliminar archivo"
+    },
+    "orphanLabel": "Sin registrar",
+    "registeredLabel": "Registrado",
+    "editModal": {
+      "createTitle": "Agregar entrada al registro",
+      "editTitle": "Editar entrada del registro",
+      "fileName": "Nombre de archivo (ej. Plan26.plan.zip)",
+      "downloadUrl": "URL de descarga directa (dl.dropbox.com)",
+      "languageCode": "Código de idioma (opcional)",
+      "languageNeutralHint": "Los módulos .plan y .crossreferences son neutrales: deja este campo vacío.",
+      "description": "Descripción",
+      "updateDate": "Fecha de actualización (YYYY-MM-DD)",
+      "updateInfo": "Notas de actualización (update_info)"
+    },
+    "deleteModal": {
+      "title": "Eliminar archivo de Dropbox",
+      "description": "Se eliminará \"{{name}}\" permanentemente de tu Dropbox.",
+      "alsoRemoveEntry": "También quitar la entrada coincidente del registro activo",
+      "confirm": "Eliminar de Dropbox",
+      "deletedToast": "Archivo eliminado de Dropbox"
+    },
+    "conflictModal": {
+      "title": "Conflicto de versión en Dropbox (409)",
+      "description": "El archivo {{path}} cambió en Dropbox mientras lo editabas. Elige cómo proceder para evitar pérdida de datos.",
+      "localCount": "Módulos en tu edición: {{count}}",
+      "remoteCount": "Módulos en versión remota: {{count}}",
+      "reloadRemote": "Descartar mis cambios y cargar versión remota",
+      "overwriteRemote": "Sobrescribir usando la última revisión remota"
+    },
+    "audit": {
+      "missingSelfUrl": "El registro aún no tiene su propia URL directa de descarga.",
+      "duplicateFileName": "Nombre de archivo duplicado en el registro: {{fileName}}",
+      "invalidModuleFileName": "Nombre de módulo inválido para MyBible: {{fileName}}",
+      "languageCodeOnNeutral": "{{fileName}} ({{moduleType}}) es agnóstico de idioma; la especificación recomienda omitir language_code (\"{{languageCode}}\").",
+      "sqliteNameWithZipUrl": "{{fileName}} termina en .SQLite3 pero apunta a un .zip; se recomienda usar .zip en file_name.",
+      "url_INVALID_URL": "URL inválida o vacía en {{fileName}}.",
+      "url_NON_DIRECT_HOST": "La URL usa www.dropbox.com en lugar de dl.dropbox.com.",
+      "url_DL_PARAM_PRESENT": "La URL aún conserva el parámetro dl=0/dl=1; MyBible requiere removerlo.",
+      "url_MISSING_RLKEY_ON_SCL": "Enlace /scl/fi/ sin parámetro rlkey; Dropbox puede denegar la descarga."
+    }
+  },
+  "inspector": {
+    "title": "Inspector y Validador Universal",
+    "subtitle": "Analiza archivos .SQLite3 y .zip locales o desde Dropbox para cualquiera de los 8 tipos oficiales de MyBible.",
+    "dropTitle": "Selecciona un archivo .SQLite3 o .zip",
+    "dropHint": "Todo el análisis se ejecuta en tu navegador mediante Web Worker (sql.js) y fflate.",
+    "chooseFile": "Elegir archivo local",
+    "tabs": {
+      "validation": "Validación y resumen",
+      "info": "Tabla info ({{count}})",
+      "schema": "Tablas y contenido ({{count}})"
+    },
+    "metrics": {
+      "type": "Tipo detectado",
+      "detectedBy": "Detección",
+      "sqliteVersion": "SQLite",
+      "errors": "Errores",
+      "warnings": "Advertencias"
+    },
+    "actions": {
+      "packageZip": "Descargar como .zip UTF-8",
+      "uploadToDropbox": "Subir .zip a carpeta del registro",
+      "registerInActive": "Registrar en {{name}}",
+      "noActiveRegistry": "Carga primero un registro en Registros y Nube para poder vincular este módulo.",
+      "uploadedAndRegistered": "Archivo subido a Dropbox y registrado correctamente"
+    },
+    "allClear": "Sin errores ni advertencias frente a la especificación oficial.",
+    "samplePreview": "Muestra de contenido",
+    "bundleEntriesTitle": "Entradas del paquete (.bundle)",
+    "issues": {
+      "missingInfoTable": "Falta la tabla obligatoria 'info'.",
+      "invalidInfoKeyName": "Se detectó la clave heredada 'name' en 'info'; la abreviatura debe venir solo del nombre del archivo.",
+      "invalidInfoKeyAuthor": "Se detectó la clave no estándar 'author' en 'info'; el autor debe registrarse en 'origin'.",
+      "missingDescription": "Falta la clave 'description' en la tabla 'info'.",
+      "htmlInDescription": "'description' contiene etiquetas HTML; según el formato oficial debe ser texto plano (usa 'detailed_info' para HTML).",
+      "filenameSchemaMismatch": "El nombre sugiere tipo '{{filenameType}}', pero las tablas internas corresponden a '{{schemaType}}'.",
+      "missingTable": "Falta la tabla obligatoria '{{table}}'.",
+      "missingIndex": "Falta el índice recomendado '{{index}}'.",
+      "planLanguageHint": "El plan define 'language' sin claves localizadas 'description_LL'; recuerda que los planes son neutrales al idioma.",
+      "planNullEndChapter": "Hay {{count}} fila(s) en reading_plan con end_chapter vacío/nulo (prohibido por el formato MyBible).",
+      "planInvalidDay": "Hay {{count}} fila(s) con day menor a 1 o nulo.",
+      "planInvalidEvening": "Hay {{count}} fila(s) con evening distinto de 0 o 1.",
+      "planChapterOrder": "Hay {{count}} fila(s) donde start_chapter es mayor que end_chapter.",
+      "devotionsInvalidDay": "Hay {{count}} fila(s) en devotions con day menor a 1 o nulo.",
+      "devotionsForbiddenHtml": "Hay {{count}} entrada(s) con etiquetas <html> o <body> no permitidas en MyBible.",
+      "bibleOrphanBooks": "Hay {{count}} libro(s) en 'verses' que no existen en 'books' / 'books_all'.",
+      "bibleInvalidStrongs": "Se detectaron {{count}} etiqueta(s) <S> con prefijo H/G o formato distinto a 1-4 dígitos.",
+      "bibleUsesPb": "El módulo usa <pb/>: MyBible solo iniciará nueva línea en versículo 1 o después de <pb/>.",
+      "dictionaryIsStrongTrap": "Faltan tanto 'type' como 'is_strong' en 'info'; MyBible asumirá is_strong='true' por defecto.",
+      "dictionaryInformativeRefs": "'informative_references_to_verses' no está definido (por defecto 'false' desde MyBible 4.6).",
+      "commentariesFootnoteChapterTo": "Con is_footnotes='true', hay {{count}} nota(s) con chapter_number_to no vacío.",
+      "emptyBundle": "El paquete .bundle.zip no contiene archivos.",
+      "bundleNoSqlite": "El paquete .bundle.zip no contiene archivos .SQLite3.",
+      "bundleInnerError": "El módulo interno '{{path}}' tiene {{count}} error(es) de validación."
+    }
+  },
   "placeholders": {
-    "registry": {
-      "title": "Gestor de Registros y Dropbox",
-      "description": "Este módulo se implementará en el Hito 1 con autenticación OAuth2 PKCE, listado paginado y edición segura por rev."
-    },
-    "inspector": {
-      "title": "Inspector y Validador Universal",
-      "description": "Este módulo se implementará en el Hito 1 para inspeccionar y validar archivos .SQLite3 y .zip de los 8 tipos oficiales."
-    },
     "plans": {
       "title": "Estudio de Planes de Lectura (.plan)",
       "description": "Este estudio especializado se implementará en el Hito 2 inmediatamente después del núcleo general."
