@@ -1,0 +1,78 @@
+{
+  "app": {
+    "name": "MyBible Studio",
+    "tagline": "Gestor modular de módulos y registros para MyBible",
+    "nav": {
+      "coreSection": "Núcleo general",
+      "studioSection": "Estudio activo",
+      "futureSection": "Próximamente",
+      "dashboard": "Panel general",
+      "registry": "Registros y Nube",
+      "inspector": "Inspector universal",
+      "readingPlans": "Planes de lectura (.plan)",
+      "devotionsDeferred": "Devocionales (.devotions) — Hito 3",
+      "openMenu": "Abrir menú de navegación",
+      "closeMenu": "Cerrar menú de navegación"
+    }
+  },
+  "topbar": {
+    "languageLabel": "Idioma de interfaz",
+    "themeToDark": "Cambiar a tema oscuro",
+    "themeToLight": "Cambiar a tema claro",
+    "dropbox": {
+      "connected": "Dropbox conectado",
+      "disconnected": "Dropbox sin conexión",
+      "connect": "Conectar Dropbox",
+      "connecting": "Conectando…"
+    }
+  },
+  "common": {
+    "loading": "Cargando…",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "status": {
+      "ready": "Listo",
+      "pending": "Pendiente",
+      "error": "Error"
+    }
+  },
+  "home": {
+    "title": "Base lista para MyBible Studio",
+    "subtitle": "Entorno SPA en React + TypeScript preparado para GitHub Pages (MyBible-Studio.Pahumada.cl), Dropbox PKCE, procesamiento SQLite en Web Worker y diseño adaptable.",
+    "cards": {
+      "registryTitle": "Registros y Dropbox (Hito 1)",
+      "registryDesc": "Administra archivos *.registry.json, enlaces directos dl.dropbox.com con rlkey y control de concurrencia por rev.",
+      "inspectorTitle": "Inspector Universal (Hito 1)",
+      "inspectorDesc": "Abre y valida los 8 tipos oficiales de módulos MyBible en Web Worker sin bloquear la interfaz.",
+      "plansTitle": "Planes de Lectura .plan (Hito 2)",
+      "plansDesc": "Primer estudio especializado: edición por día/tarde/ítem, balanceo por versículos, calendario e impresión."
+    },
+    "workerCheck": {
+      "title": "Diagnóstico de infraestructura local (Hito 0)",
+      "runCheck": "Probar SQLite Worker + ZIP + IndexedDB",
+      "running": "Ejecutando verificación…",
+      "success": "SQLite WASM ({{version}}), ZIP UTF-8 ({{zipBytes}} bytes) e IndexedDB verificados sin fugas.",
+      "error": "Error en diagnóstico: {{message}}"
+    }
+  },
+  "placeholders": {
+    "registry": {
+      "title": "Gestor de Registros y Dropbox",
+      "description": "Este módulo se implementará en el Hito 1 con autenticación OAuth2 PKCE, listado paginado y edición segura por rev."
+    },
+    "inspector": {
+      "title": "Inspector y Validador Universal",
+      "description": "Este módulo se implementará en el Hito 1 para inspeccionar y validar archivos .SQLite3 y .zip de los 8 tipos oficiales."
+    },
+    "plans": {
+      "title": "Estudio de Planes de Lectura (.plan)",
+      "description": "Este estudio especializado se implementará en el Hito 2 inmediatamente después del núcleo general."
+    },
+    "authComplete": {
+      "title": "Finalizando autenticación de Dropbox",
+      "description": "Procesando respuesta OAuth2 PKCE desde la redirección."
+    }
+  }
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env
+.env.*.local
+.impeccable/
+coverage/
+.DS_Store
+Thumbs.db
+Documentacion Oficial/
+Guia de diseño/
+

@@ -1,0 +1,78 @@
+{
+  "app": {
+    "name": "MyBible Studio",
+    "tagline": "Modular module & registry manager for MyBible",
+    "nav": {
+      "coreSection": "Core Workspace",
+      "studioSection": "Active Studio",
+      "futureSection": "Coming Later",
+      "dashboard": "Overview",
+      "registry": "Registries & Cloud",
+      "inspector": "Universal Inspector",
+      "readingPlans": "Reading Plans (.plan)",
+      "devotionsDeferred": "Daily Devotions (.devotions) — Milestone 3",
+      "openMenu": "Open navigation menu",
+      "closeMenu": "Close navigation menu"
+    }
+  },
+  "topbar": {
+    "languageLabel": "Interface language",
+    "themeToDark": "Switch to dark theme",
+    "themeToLight": "Switch to light theme",
+    "dropbox": {
+      "connected": "Dropbox connected",
+      "disconnected": "Dropbox disconnected",
+      "connect": "Connect Dropbox",
+      "connecting": "Connecting…"
+    }
+  },
+  "common": {
+    "loading": "Loading…",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "status": {
+      "ready": "Ready",
+      "pending": "Pending",
+      "error": "Error"
+    }
+  },
+  "home": {
+    "title": "MyBible Studio foundation ready",
+    "subtitle": "Frontend-only React + TypeScript workbench configured for GitHub Pages (MyBible-Studio.Pahumada.cl), Dropbox PKCE, Web Worker SQLite processing, and responsive mobile/desktop UI.",
+    "cards": {
+      "registryTitle": "Registries & Dropbox (Milestone 1)",
+      "registryDesc": "Manage *.registry.json files, dl.dropbox.com direct links preserving rlkey, and optimistic rev concurrency.",
+      "inspectorTitle": "Universal Inspector (Milestone 1)",
+      "inspectorDesc": "Inspect and validate all 8 official MyBible module types inside a Web Worker without blocking the UI.",
+      "plansTitle": "Reading Plans .plan (Milestone 2)",
+      "plansDesc": "First specialized studio: day/evening/item editing, verse-balanced generation, calendar preview, and print export."
+    },
+    "workerCheck": {
+      "title": "Local infrastructure diagnostics (Milestone 0)",
+      "runCheck": "Test SQLite Worker + ZIP + IndexedDB",
+      "running": "Running check…",
+      "success": "SQLite WASM ({{version}}), UTF-8 ZIP ({{zipBytes}} bytes), and IndexedDB verified with clean close.",
+      "error": "Diagnostic failed: {{message}}"
+    }
+  },
+  "placeholders": {
+    "registry": {
+      "title": "Registry & Dropbox Studio",
+      "description": "Implemented in Milestone 1 with OAuth2 PKCE authentication, paginated listing, and rev-safe registry updates."
+    },
+    "inspector": {
+      "title": "Universal Module Inspector & Validator",
+      "description": "Implemented in Milestone 1 to inspect and validate .SQLite3 and .zip files across all 8 official MyBible types."
+    },
+    "plans": {
+      "title": "Reading Plan Studio (.plan)",
+      "description": "This specialized studio will be implemented in Milestone 2 right after the universal core."
+    },
+    "authComplete": {
+      "title": "Completing Dropbox authentication",
+      "description": "Processing OAuth2 PKCE callback payload."
+    }
+  }
+}

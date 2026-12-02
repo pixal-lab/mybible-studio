@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dropbox Authentication — MyBible Studio</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0f1218;
+          color: #f1f5f9;
+        }
+      }
+      .card {
+        max-width: 24rem;
+        padding: 1.5rem;
+        text-align: center;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+      }
+      p {
+        margin: 0.5rem 0 0;
+        font-size: 0.9375rem;
+        opacity: 0.8;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <strong id="status-title">Completing Dropbox connection…</strong>
+      <p id="status-body">You can close this window if it does not redirect automatically.</p>
+    </main>
+    <script>
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const state = params.get('state');
+        const error = params.get('error');
+        const errorDescription = params.get('error_description');
+
+        const payload = {
+          type: 'mybible-studio:dropbox-oauth',
+          code: code || null,
+          state: state || null,
+          error: error || null,
+          errorDescription: errorDescription || null,
+          receivedAt: Date.now(),
+        };
+
+        // Desktop popup flow
+        if (window.opener && window.opener !== window) {
+          try {
+            window.opener.postMessage(payload, window.location.origin);
+            window.close();
+            return;
+          } catch {
+            // Fallback to same-tab storage + redirect if opener access fails
+          }
+        }
+
+        // Mobile / same-tab redirect fallback flow
+        try {
+          sessionStorage.setItem('mybible_studio_oauth_callback', JSON.stringify(payload));
+        } catch {
+          // Ignore storage quota errors
+        }
+        try {
+          localStorage.setItem('mybible_studio_oauth_callback_tmp', JSON.stringify(payload));
+        } catch {
+          // Ignore storage errors
+        }
+
+        const basePath = window.location.pathname.replace(/auth-callback\.html$/, '');
+        window.location.replace(window.location.origin + basePath + '#/auth/complete');
+      })();
+    </script>
+  </body>
+</html>
