@@ -45,12 +45,24 @@ export function ToastStack() {
             ].join(' ')}
           >
             <Icon className="mt-0.5 size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-semibold text-[var(--text-primary)]">{toast.title}</p>
               {toast.description && (
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {toast.description}
                 </p>
+              )}
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    dismiss(toast.id);
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg px-2 py-1 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] cursor-pointer transition-[background-color] duration-[var(--duration-quick)]"
+                >
+                  {toast.action.label}
+                </button>
               )}
             </div>
             <button

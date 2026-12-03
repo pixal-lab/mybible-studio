@@ -55,6 +55,13 @@ export function useRegistrySnapshotsQuery(registryPath: string | null) {
   });
 }
 
+export type SaveRegistryOutcome =
+  | { status: 'saved'; rev: string }
+  | { status: 'conflict'; remoteRev: string; remoteData: ExtraModuleRegistry }
+  | { status: 'invalid' };
+
+let activeSavePromise: Promise<SaveRegistryOutcome> | null = null;
+
 export function useRegistryActions() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -85,47 +92,78 @@ export function useRegistryActions() {
   );
 
   const saveRegistryToDropbox = useCallback(
-    async (overrideRev?: string): Promise<
-      | { status: 'saved'; rev: string }
-      | { status: 'conflict'; remoteRev: string; remoteData: ExtraModuleRegistry }
-    > => {
-      const current = useWorkspaceStore.getState().activeRegistry;
-      if (!current) {
-        throw new Error('No active registry');
+    async (options?: {
+      overrideRev?: string;
+      silent?: boolean;
+    }): Promise<SaveRegistryOutcome> => {
+      if (activeSavePromise) {
+        await activeSavePromise.catch(() => undefined);
       }
 
-      const validated = ExtraModuleRegistrySchema.parse(current.data);
-      const serialized = JSON.stringify(validated, null, 2);
-
-      // Always store a local safety snapshot before uploading
-      await saveRegistrySnapshot(current.path, current.rev, serialized);
-      await queryClient.invalidateQueries({
-        queryKey: ['registry', 'snapshots', current.path],
-      });
-
-      try {
-        const result = await dropboxClient.uploadTextFile(current.path, serialized, {
-          mode: 'update',
-          rev: overrideRev ?? current.rev,
-        });
-        markRegistrySaved(result.rev, validated);
-        pushToast({
-          tone: 'success',
-          title: t('registry.savedToast', { rev: result.rev.slice(0, 8) }),
-        });
-        return { status: 'saved', rev: result.rev };
-      } catch (error) {
-        if (error instanceof StorageError && error.code === 'CONFLICT_REV') {
-          const remoteFile = await dropboxClient.downloadTextFile(current.path);
-          const remoteData = ExtraModuleRegistrySchema.parse(JSON.parse(remoteFile.content));
-          return {
-            status: 'conflict',
-            remoteRev: remoteFile.rev,
-            remoteData,
-          };
+      const runSave = async (): Promise<SaveRegistryOutcome> => {
+        const current = useWorkspaceStore.getState().activeRegistry;
+        if (!current) {
+          throw new Error('No active registry');
         }
-        throw error;
-      }
+
+        const versionAtStart = current.editVersion;
+        const parsed = ExtraModuleRegistrySchema.safeParse(current.data);
+        if (!parsed.success) {
+          if (options?.silent) {
+            return { status: 'invalid' };
+          }
+          throw parsed.error;
+        }
+
+        const validated = parsed.data;
+        const serialized = JSON.stringify(validated, null, 2);
+
+        const snap = await saveRegistrySnapshot(
+          current.path,
+          current.rev,
+          serialized,
+          options?.silent ? 15_000 : 0,
+        );
+        if (snap) {
+          await queryClient.invalidateQueries({
+            queryKey: ['registry', 'snapshots', current.path],
+          });
+        }
+
+        try {
+          const result = await dropboxClient.uploadTextFile(current.path, serialized, {
+            mode: 'update',
+            rev: options?.overrideRev ?? current.rev,
+          });
+          markRegistrySaved(result.rev, versionAtStart);
+          if (!options?.silent) {
+            pushToast({
+              tone: 'success',
+              title: t('registry.savedToast', { rev: result.rev.slice(0, 8) }),
+            });
+          }
+          return { status: 'saved', rev: result.rev };
+        } catch (error) {
+          if (error instanceof StorageError && error.code === 'CONFLICT_REV') {
+            const remoteFile = await dropboxClient.downloadTextFile(current.path);
+            const remoteData = ExtraModuleRegistrySchema.parse(JSON.parse(remoteFile.content));
+            return {
+              status: 'conflict',
+              remoteRev: remoteFile.rev,
+              remoteData,
+            };
+          }
+          throw error;
+        }
+      };
+
+      const promise = runSave().finally(() => {
+        if (activeSavePromise === promise) {
+          activeSavePromise = null;
+        }
+      });
+      activeSavePromise = promise;
+      return promise;
     },
     [markRegistrySaved, pushToast, queryClient, t],
   );

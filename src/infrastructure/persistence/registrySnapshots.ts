@@ -9,9 +9,19 @@ export async function saveRegistrySnapshot(
   registryPath: string,
   rev: string | null,
   content: string,
-): Promise<RegistrySnapshotRecord> {
+  minIntervalMs = 0,
+): Promise<RegistrySnapshotRecord | null> {
   const db = await getStudioDb();
   const savedAt = Date.now();
+
+  const existing = await db.getAllFromIndex('registrySnapshots', 'by-path', registryPath);
+  if (minIntervalMs > 0 && existing.length > 0) {
+    const latest = existing.reduce((a, b) => (a.savedAt > b.savedAt ? a : b));
+    if (savedAt - latest.savedAt < minIntervalMs) {
+      return null;
+    }
+  }
+
   const record: RegistrySnapshotRecord = {
     id: `${registryPath}::${savedAt}::${crypto.randomUUID().slice(0, 8)}`,
     registryPath,
@@ -22,9 +32,9 @@ export async function saveRegistrySnapshot(
 
   await db.put('registrySnapshots', record);
 
-  const existing = await db.getAllFromIndex('registrySnapshots', 'by-path', registryPath);
-  if (existing.length > MAX_SNAPSHOTS_PER_PATH) {
-    const sorted = [...existing].sort((a, b) => b.savedAt - a.savedAt);
+  const updatedList = [...existing, record];
+  if (updatedList.length > MAX_SNAPSHOTS_PER_PATH) {
+    const sorted = updatedList.sort((a, b) => b.savedAt - a.savedAt);
     const toDelete = sorted.slice(MAX_SNAPSHOTS_PER_PATH);
     for (const stale of toDelete) {
       await db.delete('registrySnapshots', stale.id);

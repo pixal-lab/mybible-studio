@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   AlertTriangle,
   Archive,
   CheckCircle2,
+  Cloud,
   CloudUpload,
   Download,
   FileUp,
@@ -23,9 +25,16 @@ import {
   getTodayIsoDate,
   joinDropboxPath,
 } from '@/domain/mybible/registryHelpers';
+import { ExtraModuleRegistrySchema } from '@/domain/mybible/registrySchema';
+import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
 import { createUtf8Zip } from '@/infrastructure/archive/zipService';
+import { saveRegistrySnapshot } from '@/infrastructure/persistence/registrySnapshots';
 import {
-  useRegistryActions,
+  DropboxModulePickerModal,
+  PublishToRegistryModal,
+} from '@/modules/inspector/components/InspectorModals';
+import {
+  useDropboxFilesQuery,
   useStorageErrorMessage,
 } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
 import { Badge } from '@/ui/primitives/Badge';
@@ -35,26 +44,45 @@ type InspectorTab = 'validation' | 'info' | 'schema';
 
 function IssueIcon({ severity }: { severity: ValidationIssue['severity'] }) {
   if (severity === 'error') {
-    return <AlertCircle className="mt-0.5 size-4 shrink-0 text-[var(--status-danger)]" strokeWidth={2} aria-hidden="true" />;
+    return (
+      <AlertCircle
+        className="mt-0.5 size-4 shrink-0 text-[var(--status-danger)]"
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+    );
   }
   if (severity === 'warning') {
-    return <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--status-warning)]" strokeWidth={2} aria-hidden="true" />;
+    return (
+      <AlertTriangle
+        className="mt-0.5 size-4 shrink-0 text-[var(--status-warning)]"
+        strokeWidth={2}
+        aria-hidden="true"
+      />
+    );
   }
-  return <Info className="mt-0.5 size-4 shrink-0 text-[var(--status-info)]" strokeWidth={2} aria-hidden="true" />;
+  return (
+    <Info
+      className="mt-0.5 size-4 shrink-0 text-[var(--status-info)]"
+      strokeWidth={2}
+      aria-hidden="true"
+    />
+  );
 }
 
 export function InspectorPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
+  const setActiveRegistry = useWorkspaceStore((s) => s.setActiveRegistry);
   const pendingInspector = useWorkspaceStore((s) => s.pendingInspector);
   const setPendingInspector = useWorkspaceStore((s) => s.setPendingInspector);
-  const upsertModuleInActiveRegistry = useWorkspaceStore((s) => s.upsertModuleInActiveRegistry);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
-  const { saveRegistryToDropbox } = useRegistryActions();
+  const dropboxFilesQuery = useDropboxFilesQuery();
 
   const [sourceFile, setSourceFile] = useState<{
     fileName: string;
@@ -63,11 +91,36 @@ export function InspectorPage() {
   } | null>(null);
   const [summary, setSummary] = useState<ModuleInspectionSummary | null>(null);
   const [isInspecting, setIsInspecting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<InspectorTab>('validation');
   const [infoSearch, setInfoSearch] = useState('');
   const [isDragging, setIsDragging] = useState(false);
+  const [showTechCodes, setShowTechCodes] = useState(false);
+
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [dropboxPickerOpen, setDropboxPickerOpen] = useState(false);
+  const [loadingCloudFilePath, setLoadingCloudFilePath] = useState<string | null>(null);
+
+  const registryFiles = useMemo(
+    () =>
+      (dropboxFilesQuery.data ?? [])
+        .filter((f) => f.tag === 'file' && f.name.toLowerCase().endsWith('.registry.json'))
+        .sort((a, b) => a.pathDisplay.localeCompare(b.pathDisplay)),
+    [dropboxFilesQuery.data],
+  );
+
+  const cloudModuleFiles = useMemo(
+    () =>
+      (dropboxFilesQuery.data ?? [])
+        .filter((f) => {
+          if (f.tag !== 'file') return false;
+          const lower = f.name.toLowerCase();
+          return lower.endsWith('.zip') || lower.endsWith('.sqlite3');
+        })
+        .sort((a, b) => a.pathDisplay.localeCompare(b.pathDisplay)),
+    [dropboxFilesQuery.data],
+  );
 
   const runInspection = async (payload: {
     fileName: string;
@@ -114,6 +167,27 @@ export function InspectorPage() {
     await runInspection({ fileName: file.name, bytes: new Uint8Array(buffer) });
   };
 
+  const handlePickFromDropbox = async (file: CloudFileEntry) => {
+    setLoadingCloudFilePath(file.pathDisplay);
+    try {
+      const downloaded = await dropboxClient.downloadBinaryFile(file.pathDisplay);
+      setDropboxPickerOpen(false);
+      await runInspection({
+        fileName: downloaded.name,
+        bytes: downloaded.bytes,
+        dropboxPath: downloaded.pathDisplay,
+      });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(error),
+      });
+    } finally {
+      setLoadingCloudFilePath(null);
+    }
+  };
+
   const buildZipArchive = (): { zipName: string; zipBytes: Uint8Array } | null => {
     if (!sourceFile || !summary) return null;
     if (sourceFile.fileName.toLowerCase().endsWith('.zip')) {
@@ -138,36 +212,81 @@ export function InspectorPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleUploadAndRegister = async () => {
-    if (!activeRegistry || !summary) return;
+  const handlePublishToChosenRegistry = async (params: {
+    registryPath: string;
+    description: string;
+    updateInfo: string;
+  }) => {
+    if (!summary) return;
     const pkg = buildZipArchive();
     if (!pkg) return;
 
-    setIsUploading(true);
+    setIsPublishing(true);
     try {
-      const folder = getRegistryParentFolder(activeRegistry.path);
-      const targetPath = joinDropboxPath(folder, pkg.zipName);
-      await dropboxClient.uploadBinaryFile(targetPath, pkg.zipBytes, { mode: 'overwrite' });
-      const directUrl = await dropboxClient.getOrCreateDirectLink(targetPath);
+      const folder = getRegistryParentFolder(params.registryPath);
+      const targetModulePath = joinDropboxPath(folder, pkg.zipName);
+
+      await dropboxClient.uploadBinaryFile(targetModulePath, pkg.zipBytes, {
+        mode: 'overwrite',
+      });
+      const directUrl = await dropboxClient.getOrCreateDirectLink(targetModulePath);
+
+      const remoteReg = await dropboxClient.downloadTextFile(params.registryPath);
+      const parsedReg = ExtraModuleRegistrySchema.parse(JSON.parse(remoteReg.content));
+
+      await saveRegistrySnapshot(params.registryPath, remoteReg.rev, remoteReg.content);
 
       const spec = MODULE_TYPE_SPECS[summary.moduleType];
       const langCode = spec.isLanguageNeutralInRegistry
         ? ''
         : (summary.info.language ?? '').trim();
 
-      upsertModuleInActiveRegistry({
+      const nextEntry = {
         file_name: pkg.zipName,
         download_url: directUrl,
         language_code: langCode,
-        description: (summary.info.description ?? pkg.zipName).trim(),
+        description: params.description,
         update_date: getTodayIsoDate(),
-        update_info: `(${getTodayIsoDate()}) Published via MyBible Studio`,
+        update_info: params.updateInfo,
+      };
+
+      const existingIdx = parsedReg.modules.findIndex(
+        (m) => m.file_name.toLowerCase() === pkg.zipName.toLowerCase(),
+      );
+      const nextModules = [...parsedReg.modules];
+      if (existingIdx >= 0) {
+        nextModules[existingIdx] = nextEntry;
+      } else {
+        nextModules.push(nextEntry);
+      }
+
+      const updatedDoc = { ...parsedReg, modules: nextModules };
+      const serialized = JSON.stringify(updatedDoc, null, 2);
+
+      const uploadedReg = await dropboxClient.uploadTextFile(params.registryPath, serialized, {
+        mode: 'update',
+        rev: remoteReg.rev,
       });
 
-      await saveRegistryToDropbox();
+      // Keep active workspace synced if this registry is loaded (or select it)
+      if (!activeRegistry || activeRegistry.path === params.registryPath) {
+        setActiveRegistry({
+          path: params.registryPath,
+          rev: uploadedReg.rev,
+          data: updatedDoc,
+          isDirty: false,
+        });
+      }
+
+      await queryClient.invalidateQueries({ queryKey: ['dropbox', 'files', 'all'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['registry', 'snapshots', params.registryPath],
+      });
+
+      setPublishModalOpen(false);
       pushToast({
         tone: 'success',
-        title: t('inspector.actions.uploadedAndRegistered'),
+        title: t('inspector.actions.uploadedAndRegistered', { name: parsedReg.file_name }),
       });
     } catch (error) {
       pushToast({
@@ -176,7 +295,7 @@ export function InspectorPage() {
         description: formatError(error),
       });
     } finally {
-      setIsUploading(false);
+      setIsPublishing(false);
     }
   };
 
@@ -199,61 +318,110 @@ export function InspectorPage() {
   }, [infoSearch, summary]);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-          {t('inspector.title')}
-        </h1>
-        <p className="max-w-[70ch] text-sm sm:text-base text-[var(--text-secondary)]">
-          {t('inspector.subtitle')}
-        </p>
-      </div>
-
-      {/* Dropzone */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => void handleDrop(e)}
-        className={[
-          'flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-[border-color,background-color] duration-[var(--duration-quick)]',
-          isDragging
-            ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)]'
-            : 'border-[var(--border-structural)] bg-[var(--bg-surface)]',
-        ].join(' ')}
-      >
-        <div className="inline-flex size-11 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--accent-primary)]">
-          <FileUp className="size-5" strokeWidth={1.75} aria-hidden="true" />
-        </div>
+    <div
+      className="space-y-6"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(e) => void handleDrop(e)}
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('inspector.dropTitle')}
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            {t('inspector.title')}
+          </h1>
+          <p className="max-w-[65ch] text-sm sm:text-base text-[var(--text-secondary)]">
+            {t('inspector.subtitle')}
           </p>
-          <p className="text-xs text-[var(--text-secondary)]">{t('inspector.dropHint')}</p>
         </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".sqlite3,.SQLite3,.zip"
-          onChange={(e) => void handleFileInput(e)}
-          className="sr-only"
-        />
-        <Button
-          variant="secondary"
-          iconPosition="leading"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <FileUp className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>{t('inspector.chooseFile')}</span>
-        </Button>
+        {/* Compact file switcher once a module is already loaded */}
+        {summary && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="secondary"
+              iconPosition="leading"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <FileUp className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t('inspector.inspectAnother')}</span>
+            </Button>
+            {isConnected && (
+              <Button
+                variant="secondary"
+                iconPosition="leading"
+                onClick={() => setDropboxPickerOpen(true)}
+              >
+                <Cloud className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t('inspector.chooseFromDropbox')}</span>
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".sqlite3,.SQLite3,.zip"
+        onChange={(e) => void handleFileInput(e)}
+        className="sr-only"
+      />
+
+      {/* Full Dropzone shown only when no module is loaded yet */}
+      {!summary && !isInspecting && (
+        <div
+          className={[
+            'flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed p-8 text-center transition-[border-color,background-color] duration-[var(--duration-quick)]',
+            isDragging
+              ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)]'
+              : 'border-[var(--border-structural)] bg-[var(--bg-surface)]',
+          ].join(' ')}
+        >
+          <div className="inline-flex size-12 items-center justify-center rounded-2xl bg-[var(--accent-subtle)] text-[var(--accent-primary)]">
+            <FileUp className="size-6" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-base font-semibold text-[var(--text-primary)]">
+              {t('inspector.dropTitle')}
+            </p>
+            <p className="max-w-[55ch] text-sm text-[var(--text-secondary)]">
+              {t('inspector.dropHint')}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 w-full sm:w-auto sm:flex-row">
+            <Button
+              variant="primary"
+              iconPosition="leading"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <FileUp className="size-4" strokeWidth={2} aria-hidden="true" />
+              <span>{t('inspector.chooseFile')}</span>
+            </Button>
+            {isConnected && (
+              <Button
+                variant="secondary"
+                iconPosition="leading"
+                onClick={() => setDropboxPickerOpen(true)}
+              >
+                <Cloud className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t('inspector.chooseFromDropbox')}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       {isInspecting && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-5 text-sm text-[var(--text-secondary)]">
-          <Loader2 className="size-4 animate-spin text-[var(--accent-primary)]" strokeWidth={2} aria-hidden="true" />
+          <Loader2
+            className="size-4 animate-spin text-[var(--accent-primary)]"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <span>{t('common.loading')}</span>
         </div>
       )}
@@ -269,57 +437,39 @@ export function InspectorPage() {
 
       {summary && !isInspecting && (
         <div className="space-y-5">
-          {/* Header summary & actions */}
-          <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 space-y-1.5">
+          {/* Level 1: Human-first Module Card & Clear Actions */}
+          <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">
-                    {summary.fileName}
-                  </span>
+                  <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                    {summary.info.description || summary.fileName}
+                  </h2>
+
                   <Badge tone="accent">{t(`moduleTypes.${summary.moduleType}`)}</Badge>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
-                  <span>
-                    {t('inspector.metrics.detectedBy')}:{' '}
-                    <strong className="font-mono text-[var(--text-primary)]">
-                      {summary.detectedBy}
-                    </strong>
-                  </span>
-                  {summary.sqliteVersion && (
-                    <span>
-                      {t('inspector.metrics.sqliteVersion')}:{' '}
-                      <strong className="font-mono text-[var(--text-primary)]">
-                        {summary.sqliteVersion}
-                      </strong>
-                    </span>
+
+                  {errorCount > 0 ? (
+                    <Badge tone="danger" className="tabular-nums">
+                      {t('inspector.status.errors', { count: errorCount })}
+                    </Badge>
+                  ) : warningCount > 0 ? (
+                    <Badge tone="warning" className="tabular-nums">
+                      {t('inspector.status.warnings', { count: warningCount })}
+                    </Badge>
+                  ) : (
+                    <Badge tone="success">
+                      <CheckCircle2 className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                      <span>{t('inspector.status.valid')}</span>
+                    </Badge>
                   )}
-                  <span>
-                    {t('inspector.metrics.errors')}:{' '}
-                    <strong
-                      className={
-                        errorCount > 0 ? 'text-[var(--status-danger)]' : 'text-[var(--status-success)]'
-                      }
-                    >
-                      {errorCount}
-                    </strong>
-                  </span>
-                  <span>
-                    {t('inspector.metrics.warnings')}:{' '}
-                    <strong
-                      className={
-                        warningCount > 0
-                          ? 'text-[var(--status-warning)]'
-                          : 'text-[var(--text-primary)]'
-                      }
-                    >
-                      {warningCount}
-                    </strong>
-                  </span>
                 </div>
+
+                <p className="break-all font-mono text-xs text-[var(--text-muted)]">
+                  {summary.fileName}
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {summary.moduleType !== 'bundle' && (
                   <Button
                     variant="secondary"
@@ -331,40 +481,37 @@ export function InspectorPage() {
                   </Button>
                 )}
 
-                {isConnected && activeRegistry && (
+                {isConnected && (
                   <Button
                     variant="primary"
                     iconPosition="leading"
-                    disabled={isUploading || errorCount > 0}
-                    onClick={() => void handleUploadAndRegister()}
+                    disabled={errorCount > 0}
+                    onClick={() => setPublishModalOpen(true)}
                   >
-                    {isUploading ? (
-                      <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <CloudUpload className="size-4" strokeWidth={2} aria-hidden="true" />
-                    )}
-                    <span>
-                      {t('inspector.actions.registerInActive', {
-                        name: activeRegistry.data.file_name,
-                      })}
-                    </span>
+                    <CloudUpload className="size-4" strokeWidth={2} aria-hidden="true" />
+                    <span>{t('inspector.actions.publishToRegistry')}</span>
                   </Button>
                 )}
               </div>
             </div>
 
-            {isConnected && !activeRegistry && (
+            {isConnected && errorCount > 0 && (
+              <p className="text-xs text-[var(--status-danger)]">
+                {t('inspector.actions.publishBlockedHint')}
+              </p>
+            )}
+            {!isConnected && (
               <p className="text-xs text-[var(--text-muted)]">
-                {t('inspector.actions.noActiveRegistry')}
+                {t('inspector.actions.connectToPublishHint')}
               </p>
             )}
           </section>
 
-          {/* Tabs */}
+          {/* Level 2: Clean Tabs */}
           <div className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1">
             {(
               [
-                ['validation', t('inspector.tabs.validation')],
+                ['validation', t('inspector.tabs.validation', { count: summary.issues.length })],
                 [
                   'info',
                   t('inspector.tabs.info', { count: Object.keys(summary.info).length }),
@@ -408,37 +555,51 @@ export function InspectorPage() {
                   <span>{t('inspector.allClear')}</span>
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--border-structural)] rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
-                  {summary.issues.map((issue, idx) => (
-                    <li key={`${issue.code}-${idx}`} className="flex items-start gap-3 p-4 text-sm">
-                      <IssueIcon severity={issue.severity} />
-                      <div className="min-w-0 space-y-1">
-                        <p className="text-[var(--text-primary)]">
-                          {t(issue.messageKey, issue.params)}
-                        </p>
-                        <p className="font-mono text-xs text-[var(--text-muted)]">{issue.code}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-2">
+                  <ul className="divide-y divide-[var(--border-structural)] rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
+                    {summary.issues.map((issue, idx) => (
+                      <li key={`${issue.code}-${idx}`} className="flex items-start gap-3 p-4 text-sm">
+                        <IssueIcon severity={issue.severity} />
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-[var(--text-primary)]">
+                            {t(issue.messageKey, issue.params)}
+                          </p>
+                          {showTechCodes && (
+                            <p className="font-mono text-xs text-[var(--text-muted)]">
+                              {issue.code}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowTechCodes((v) => !v)}
+                      className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {t('inspector.technicalDetails')}
+                    </button>
+                  </div>
+                </div>
               )}
 
-              {/* Content samples for quick verification */}
               {summary.deepMetrics?.planSampleRows &&
                 summary.deepMetrics.planSampleRows.length > 0 && (
                   <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
                     <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {t('inspector.samplePreview')} (reading_plan)
+                      {t('inspector.samplePreview')}
                     </h2>
                     <div className="overflow-x-auto">
                       <table className="w-full text-start font-mono text-xs tabular-nums">
                         <thead>
                           <tr className="border-b border-[var(--border-structural)] text-[var(--text-muted)]">
-                            <th className="py-2 pe-3 text-start">day</th>
-                            <th className="py-2 pe-3 text-start">evening</th>
-                            <th className="py-2 pe-3 text-start">item</th>
-                            <th className="py-2 pe-3 text-start">book</th>
-                            <th className="py-2 text-start">range</th>
+                            <th className="py-2 pe-3 text-start">{t('inspector.previewCols.day')}</th>
+                            <th className="py-2 pe-3 text-start">{t('inspector.previewCols.evening')}</th>
+                            <th className="py-2 pe-3 text-start">{t('inspector.previewCols.item')}</th>
+                            <th className="py-2 pe-3 text-start">{t('inspector.previewCols.book')}</th>
+                            <th className="py-2 text-start">{t('inspector.previewCols.range')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--border-structural)]">
@@ -466,7 +627,7 @@ export function InspectorPage() {
                 summary.deepMetrics.devotionsSampleDays.length > 0 && (
                   <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
                     <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {t('inspector.samplePreview')} (devotions)
+                      {t('inspector.samplePreview')}
                     </h2>
                     <ul className="divide-y divide-[var(--border-structural)] text-xs">
                       {summary.deepMetrics.devotionsSampleDays.map((d) => (
@@ -491,7 +652,11 @@ export function InspectorPage() {
                         className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <Archive className="size-3.5 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                          <Archive
+                            className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
                           <span className="break-all font-mono text-[var(--text-primary)]">
                             {entry.path}
                           </span>
@@ -554,56 +719,95 @@ export function InspectorPage() {
           )}
 
           {activeTab === 'schema' && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">SQLite Tables</h2>
-                <ul className="divide-y divide-[var(--border-structural)] text-sm">
-                  {summary.tables.map((table) => (
-                    <li key={table} className="flex items-center justify-between py-2">
-                      <span className="font-mono text-xs text-[var(--text-primary)]">{table}</span>
-                      <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                        {summary.rowCounts[table] ?? 0}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-secondary)] tabular-nums">
+                <span>
+                  {t('inspector.metrics.detectedBy')}:{' '}
+                  <strong className="font-mono text-[var(--text-primary)]">
+                    {summary.detectedBy}
+                  </strong>
+                </span>
+                {summary.sqliteVersion && (
+                  <span>
+                    {t('inspector.metrics.sqliteVersion')}:{' '}
+                    <strong className="font-mono text-[var(--text-primary)]">
+                      {summary.sqliteVersion}
+                    </strong>
+                  </span>
+                )}
               </div>
 
-              <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-4">
-                <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    SQLite Indexes
+                    {t('inspector.schemaLabels.tables')}
                   </h2>
-                  {summary.indexes.length === 0 ? (
-                    <p className="text-xs text-[var(--text-muted)]">—</p>
-                  ) : (
-                    <ul className="space-y-1 font-mono text-xs text-[var(--text-secondary)]">
-                      {summary.indexes.map((idx) => (
-                        <li key={idx}>{idx}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="divide-y divide-[var(--border-structural)] text-sm">
+                    {summary.tables.map((table) => (
+                      <li key={table} className="flex items-center justify-between py-2">
+                        <span className="font-mono text-xs text-[var(--text-primary)]">{table}</span>
+                        <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                          {summary.rowCounts[table] ?? 0}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
-                {summary.zipEntries && summary.zipEntries.length > 0 && (
-                  <div className="space-y-2 border-t border-[var(--border-structural)] pt-3">
+                <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-4">
+                  <div className="space-y-2">
                     <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                      ZIP Entries
+                      {t('inspector.schemaLabels.indexes')}
                     </h2>
-                    <ul className="space-y-1 font-mono text-xs text-[var(--text-secondary)]">
-                      {summary.zipEntries.map((entry) => (
-                        <li key={entry} className="break-all">
-                          {entry}
-                        </li>
-                      ))}
-                    </ul>
+                    {summary.indexes.length === 0 ? (
+                      <p className="text-xs text-[var(--text-muted)]">—</p>
+                    ) : (
+                      <ul className="space-y-1 font-mono text-xs text-[var(--text-secondary)]">
+                        {summary.indexes.map((idx) => (
+                          <li key={idx}>{idx}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                )}
+
+                  {summary.zipEntries && summary.zipEntries.length > 0 && (
+                    <div className="space-y-2 border-t border-[var(--border-structural)] pt-3">
+                      <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                        {t('inspector.schemaLabels.zipEntries')}
+                      </h2>
+                      <ul className="space-y-1 font-mono text-xs text-[var(--text-secondary)]">
+                        {summary.zipEntries.map((entry) => (
+                          <li key={entry} className="break-all">
+                            {entry}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
         </div>
       )}
+
+      <PublishToRegistryModal
+        open={publishModalOpen}
+        onOpenChange={setPublishModalOpen}
+        registries={registryFiles}
+        defaultRegistryPath={activeRegistry?.path ?? null}
+        defaultDescription={summary?.info.description || summary?.fileName || ''}
+        isPublishing={isPublishing}
+        onConfirm={handlePublishToChosenRegistry}
+      />
+
+      <DropboxModulePickerModal
+        open={dropboxPickerOpen}
+        onOpenChange={setDropboxPickerOpen}
+        files={cloudModuleFiles}
+        loadingFilePath={loadingCloudFilePath}
+        onPick={handlePickFromDropbox}
+      />
     </div>
   );
 }

@@ -95,6 +95,9 @@ export function CreateRegistryModal({
               className="min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            {t('registry.actions.createFolderHint')}
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -139,6 +142,7 @@ export function CreateRegistryModal({
             id="create-registry-description"
             type="text"
             required
+            placeholder={t('registry.actions.createDescPlaceholder')}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className={INPUT_CLASS}
@@ -223,10 +227,14 @@ export function RegistryEntryModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="entry-file-name"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.editModal.fileName')}
           </label>
           <input
+            id="entry-file-name"
             type="text"
             required
             value={fileName}
@@ -236,10 +244,14 @@ export function RegistryEntryModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="entry-download-url"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.editModal.downloadUrl')}
           </label>
           <input
+            id="entry-download-url"
             type="url"
             required
             value={downloadUrl}
@@ -250,10 +262,14 @@ export function RegistryEntryModal({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              htmlFor="entry-language-code"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
               {t('registry.editModal.languageCode')}
             </label>
             <input
+              id="entry-language-code"
               type="text"
               value={isNeutralType ? '' : languageCode}
               disabled={isNeutralType}
@@ -269,10 +285,14 @@ export function RegistryEntryModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              htmlFor="entry-update-date"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
               {t('registry.editModal.updateDate')}
             </label>
             <input
+              id="entry-update-date"
               type="text"
               required
               pattern="\d{4}-\d{2}-\d{2}"
@@ -284,10 +304,14 @@ export function RegistryEntryModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="entry-description"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.editModal.description')}
           </label>
           <input
+            id="entry-description"
             type="text"
             required
             value={description}
@@ -297,10 +321,14 @@ export function RegistryEntryModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-medium text-[var(--text-secondary)]">
+          <label
+            htmlFor="entry-update-info"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
+          >
             {t('registry.editModal.updateInfo')}
           </label>
           <textarea
+            id="entry-update-info"
             rows={2}
             value={updateInfo}
             onChange={(e) => setUpdateInfo(e.target.value)}

@@ -10,7 +10,7 @@
   /* Typography */
   --text-primary: oklch(0.205 0.012 255);
   --text-secondary: oklch(0.45 0.014 255);
-  --text-muted: oklch(0.58 0.012 255);
+  --text-muted: oklch(0.49 0.012 255);
 
   /* Structural Borders & Accent */
   --border-structural: oklch(0.9 0.006 250);
@@ -57,7 +57,7 @@ html[data-theme='dark'] {
 
   --text-primary: oklch(0.955 0.005 250);
   --text-secondary: oklch(0.73 0.01 250);
-  --text-muted: oklch(0.58 0.01 250);
+  --text-muted: oklch(0.67 0.01 250);
 
   --border-structural: oklch(1 0 0 / 0.1);
   --accent-primary: oklch(0.665 0.155 255);

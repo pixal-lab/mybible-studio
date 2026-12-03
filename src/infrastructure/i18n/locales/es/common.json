@@ -1,16 +1,17 @@
 {
   "app": {
     "name": "MyBible Studio",
-    "tagline": "Gestor modular de módulos y registros para MyBible",
+    "tagline": "Organiza tus listas y módulos de MyBible",
     "nav": {
-      "coreSection": "Núcleo general",
-      "studioSection": "Estudio activo",
-      "futureSection": "Próximamente",
-      "dashboard": "Panel general",
-      "registry": "Registros y Nube",
-      "inspector": "Inspector universal",
-      "readingPlans": "Planes de lectura (.plan)",
-      "devotionsDeferred": "Devocionales (.devotions) — Hito 3",
+      "coreSection": "Principal",
+      "studioSection": "Creación",
+      "futureSection": "Más adelante",
+      "dashboard": "Inicio",
+      "registry": "Listas en Dropbox",
+      "inspector": "Inspector de módulos",
+      "readingPlans": "Planes de lectura",
+      "devotionsDeferred": "Devocionales diarios (próximamente)",
+      "techSpecs": "Especificaciones técnicas",
       "openMenu": "Abrir menú de navegación",
       "closeMenu": "Cerrar menú de navegación"
     }
@@ -23,6 +24,7 @@
       "connected": "Dropbox conectado",
       "disconnected": "Dropbox sin conexión",
       "connect": "Conectar Dropbox",
+      "connectShort": "Conectar",
       "connecting": "Conectando…",
       "disconnect": "Desconectar"
     }
@@ -58,7 +60,7 @@
     "connectedToast": "Sesión de Dropbox conectada",
     "disconnectedToast": "Sesión de Dropbox cerrada",
     "connectPromptTitle": "Conecta tu cuenta de Dropbox",
-    "connectPromptDesc": "Autoriza MyBible Studio mediante OAuth2 PKCE (sin servidor intermedio) para administrar tus archivos *.registry.json y módulos en tu propia nube.",
+    "connectPromptDesc": "Conecta tu Dropbox para guardar tus listas y compartir módulos con MyBible. Todo funciona directo desde tu navegador hacia tu propia cuenta.",
     "errors": {
       "authFailed": "No se pudo completar la conexión con Dropbox",
       "UNAUTHORIZED": "Tu sesión de Dropbox no es válida o expiró. Vuelve a conectar.",
@@ -73,15 +75,16 @@
     }
   },
   "home": {
-    "title": "Base lista para MyBible Studio",
-    "subtitle": "Entorno SPA en React + TypeScript preparado para GitHub Pages (MyBible-Studio.Pahumada.cl), Dropbox PKCE, procesamiento SQLite en Web Worker y diseño adaptable.",
+    "title": "Tu estudio para MyBible",
+    "subtitle": "Organiza listas de módulos en Dropbox, comprueba archivos antes de compartirlos y prepara nuevos recursos compatibles con MyBible.",
+    "openAction": "Abrir",
     "cards": {
-      "registryTitle": "Registros y Dropbox (Hito 1)",
-      "registryDesc": "Administra archivos *.registry.json, enlaces directos dl.dropbox.com con rlkey y control de concurrencia por rev.",
-      "inspectorTitle": "Inspector Universal (Hito 1)",
-      "inspectorDesc": "Abre y valida los 8 tipos oficiales de módulos MyBible en Web Worker sin bloquear la interfaz.",
-      "plansTitle": "Planes de Lectura .plan (Hito 2)",
-      "plansDesc": "Primer estudio especializado: edición por día/tarde/ítem, balanceo por versículos, calendario e impresión."
+      "registryTitle": "Listas en Dropbox",
+      "registryDesc": "Crea y ordena tus listas de descarga para instalar módulos directamente en MyBible.",
+      "inspectorTitle": "Inspector de módulos",
+      "inspectorDesc": "Abre un archivo .zip o .SQLite3 para verificar si es válido y publicarlo en cualquiera de tus listas.",
+      "plansTitle": "Planes de lectura",
+      "plansDesc": "Crea y ajusta planes día por día con lecturas balanceadas, calendario y exportación lista para MyBible."
     },
     "workerCheck": {
       "title": "Diagnóstico de infraestructura local (Hito 0)",
@@ -91,32 +94,87 @@
       "error": "Error en diagnóstico: {{message}}"
     }
   },
+  "tech": {
+    "title": "Especificaciones técnicas y diagnóstico",
+    "subtitle": "Panel de desarrollo para validar el runtime local (SQLite WASM, ZIP UTF-8, IndexedDB), revisar arquitectura y consultar la especificación oficial de los 8 tipos de módulos MyBible.",
+    "diagTitle": "Diagnóstico del entorno local",
+    "archTitle": "Arquitectura del cliente",
+    "modulesSpecTitle": "Especificación de los 8 tipos oficiales de módulos",
+    "roadmapTitle": "Estado de implementación por hitos",
+    "colType": "Tipo",
+    "colExtension": "Extensión",
+    "colNeutral": "language_code en registry",
+    "colRules": "Notas clave",
+    "yes": "Vacío (neutral)",
+    "no": "Idioma requerido",
+    "completed": "Completado",
+    "next": "Siguiente",
+    "noSuffix": "(sin sufijo)",
+    "arch": {
+      "sqliteTitle": "SQLite WASM Web Worker",
+      "sqliteDesc": "sql.js cargado vía asset Vite ?url (sql-wasm-browser.wasm), ejecución off-main-thread y cierre garantizado con db.close() en bloques try/finally.",
+      "dropboxTitle": "Dropbox PKCE & Registries",
+      "dropboxDesc": "SPA 100% cliente en mybible-studio.pahumada.cl. Enlaces directos dl.dropbox.com preservando rlkey, escape \\uXXXX en Dropbox-API-Arg y control de concurrencia por rev (409).",
+      "storageTitle": "ZIP UTF-8 & IndexedDB",
+      "storageDesc": "Empaquetado fflate UTF-8 compatible con Android/iOS, autoguardado con debounce y respaldos automáticos en IndexedDB por cada *.registry.json."
+    },
+    "rules": {
+      "bible": "info + books / books_all + verses; <S> sin prefijo H/G; cuidado con <pb/>.",
+      "dictionary": "info + dictionary; trampa is_strong omitido; informative_references_to_verses.",
+      "subheadings": "info + subheadings; títulos/enlaces por versículo.",
+      "crossreferences": "info + cross_references; language_code vacío en registry.",
+      "commentaries": "info + commentaries; si is_footnotes=\"true\", chapter_number_to debe ir vacío.",
+      "plan": "info + reading_plan; end_chapter obligatorio; day >= 1; evening IN (0,1); neutral en registry.",
+      "devotions": "info + devotions; day >= 1; sin etiquetas <html>/<body>; HTML seguro en texto.",
+      "bundle": "Siempre .bundle.zip con múltiples módulos .SQLite3 empaquetados."
+    },
+    "roadmap": {
+      "m01Title": "Hito 0 & Hito 1 — Base + Registros + Inspector",
+      "m01Desc": "Dropbox OAuth2 PKCE, autoguardado con rev, snapshots IndexedDB, Inspector universal para los 8 tipos y publicación directa a cualquier *.registry.json.",
+      "m23Title": "Hito 2 — Plan Studio (.plan) / Hito 3 — .devotions",
+      "m23Desc": "Estudio especializado para planes de lectura (reading_plan, day/evening/item, balanceo por versículos, calendario e impresión). Devocionales diarios diferidos al Hito 3+."
+    }
+  },
   "registry": {
-    "title": "Gestor Universal de Registros",
-    "subtitle": "Administra tus archivos *.registry.json en Dropbox con respaldo local en IndexedDB y control optimista de versión (rev).",
-    "selectRegistry": "Archivo de registro activo",
-    "switchRegistry": "Cambiar registro ({{count}})",
-    "switcherTitle": "Cambiar de registro",
+    "title": "Listas de módulos",
+    "subtitle": "Organiza los módulos que podrás descargar e instalar directamente en MyBible desde tu Dropbox.",
+    "selectRegistry": "Lista activa",
+    "switchRegistry": "Cambiar lista ({{count}})",
+    "switcherTitle": "Cambiar de lista",
     "switcherSearch": "Buscar por nombre o carpeta…",
-    "activeLabel": "Activo",
+    "activeLabel": "Activa",
     "unsavedLabel": "Sin guardar",
     "rootFolder": "/ (Raíz)",
     "allFolders": "Todo Dropbox (/)",
     "folderFilterLabel": "Carpeta explorada",
     "emptyFolderFiles": "No hay archivos .zip ni .SQLite3 en esta carpeta.",
+    "advancedMode": "Editar",
+    "advancedSectionTitle": "Editar detalles de la lista y respaldos",
+    "advancedSectionDesc": "Modifica el nombre visible, el enlace directo, el historial de respaldos y las opciones de la lista.",
+    "copyForMyBible": "Copiar enlace para MyBible",
+    "activateForMyBible": "Crear enlace para MyBible",
+    "myBibleLinkHint": "Pega este enlace en MyBible → Módulos → Registros adicionales.",
+    "friendlyIssuesSummary_one": "Hay 1 detalle técnico que conviene ajustar para que funcione mejor en MyBible.",
+    "friendlyIssuesSummary_other": "Hay {{count}} detalles técnicos que conviene ajustar para que funcionen mejor en MyBible.",
+    "showTechnicalDetails": "Ver detalles técnicos",
+    "hideTechnicalDetails": "Ocultar detalles técnicos",
     "unsavedModal": {
       "title": "Cambios sin guardar",
       "description": "Tienes modificaciones pendientes en \"{{name}}\". Si cambias ahora sin guardar en Dropbox, se perderán esos cambios locales.",
       "discardAndSwitch": "Descartar y cambiar"
     },
-    "noRegistriesFound": "No se encontraron archivos *.registry.json en tu Dropbox.",
-    "createRegistry": "Nuevo registro",
-    "createRegistryTitle": "Crear nuevo registro",
+    "noRegistriesFound": "Aún no tienes ninguna lista (*.registry.json) en tu Dropbox.",
+    "createRegistry": "Nueva lista",
+    "createRegistryTitle": "Crear nueva lista de módulos",
     "createPathLabel": "Carpeta destino en Dropbox",
     "createFileNameLabel": "Nombre del archivo",
     "createDescLabel": "Descripción visible en MyBible",
-    "saveRegistry": "Guardar en Dropbox",
+    "saveRegistry": "Guardar ahora",
     "saving": "Guardando…",
+    "autoSaveSynced": "Sincronizado automáticamente",
+    "autoSavePending": "Cambios pendientes…",
+    "autoSaveError": "Error al guardar automáticamente",
+    "autoSaveInvalid": "Completa los campos obligatorios para guardar",
     "savedToast": "Registro guardado en Dropbox (rev {{rev}})",
     "selfUrlLabel": "URL pública directa del registro",
     "generateSelfUrl": "Generar / reparar enlace",
@@ -126,7 +184,10 @@
     "snapshotsTitle": "Respaldos automáticos en IndexedDB",
     "snapshotsEmpty": "Aún no hay respaldos locales para este registro.",
     "restoreSnapshot": "Cargar respaldo",
-    "snapshotRestored": "Respaldo cargado en el editor (recuerda guardar en Dropbox para publicarlo)",
+    "snapshotRestored": "Respaldo restaurado; se guardará automáticamente en Dropbox",
+    "undo": "Deshacer",
+    "removedEntryToast": "Se quitó \"{{name}}\" de esta lista",
+    "removedEntryHint": "El archivo continúa guardado en tu Dropbox.",
     "modulesTab": "Módulos registrados ({{count}})",
     "cloudFilesTab": "Archivos en carpeta ({{count}})",
     "filterPlaceholder": "Buscar por nombre o descripción…",
@@ -144,12 +205,14 @@
     "actions": {
       "inspect": "Inspeccionar",
       "edit": "Editar entrada",
-      "removeFromRegistry": "Quitar del registro",
-      "registerFile": "Registrar",
-      "deleteFromDropbox": "Eliminar archivo"
+      "createFolderHint": "Si la carpeta aún no existe en tu Dropbox, se creará automáticamente.",
+      "createDescPlaceholder": "Ej. Mis módulos de estudio",
+      "removeFromRegistry": "Quitar de esta lista (no borra el archivo de Dropbox)",
+      "registerFile": "Agregar a la lista",
+      "deleteFromDropbox": "Eliminar archivo de Dropbox"
     },
-    "orphanLabel": "Sin registrar",
-    "registeredLabel": "Registrado",
+    "orphanLabel": "Aún no en esta lista",
+    "registeredLabel": "En esta lista",
     "editModal": {
       "createTitle": "Agregar entrada al registro",
       "editTitle": "Editar entrada del registro",
@@ -189,33 +252,68 @@
     }
   },
   "inspector": {
-    "title": "Inspector y Validador Universal",
-    "subtitle": "Analiza archivos .SQLite3 y .zip locales o desde Dropbox para cualquiera de los 8 tipos oficiales de MyBible.",
-    "dropTitle": "Selecciona un archivo .SQLite3 o .zip",
-    "dropHint": "Todo el análisis se ejecuta en tu navegador mediante Web Worker (sql.js) y fflate.",
+    "title": "Inspector de Módulos",
+    "subtitle": "Verifica si un módulo .SQLite3 o .zip cumple el formato de MyBible y publícalo en cualquiera de tus listas.",
+    "dropTitle": "Sube o arrastra un módulo (.SQLite3 o .zip)",
+    "dropHint": "Compatible con los 8 tipos oficiales de MyBible. Todo se analiza localmente en tu navegador.",
     "chooseFile": "Elegir archivo local",
+    "chooseFromDropbox": "Abrir desde Dropbox",
+    "inspectAnother": "Analizar otro archivo",
+    "dropboxPickerTitle": "Elegir módulo en Dropbox",
+    "dropboxPickerEmpty": "No se encontraron archivos .zip ni .SQLite3 en tu Dropbox.",
     "tabs": {
-      "validation": "Validación y resumen",
-      "info": "Tabla info ({{count}})",
-      "schema": "Tablas y contenido ({{count}})"
+      "validation": "Validación ({{count}})",
+      "info": "Metadatos ({{count}})",
+      "schema": "Estructura técnica ({{count}})"
+    },
+    "status": {
+      "valid": "Válido para MyBible",
+      "warnings": "{{count}} sugerencia(s)",
+      "errors": "{{count}} error(es) bloqueante(s)"
     },
     "metrics": {
       "type": "Tipo detectado",
       "detectedBy": "Detección",
       "sqliteVersion": "SQLite",
       "errors": "Errores",
-      "warnings": "Advertencias"
+      "warnings": "Sugerencias"
     },
     "actions": {
-      "packageZip": "Descargar como .zip UTF-8",
+      "packageZip": "Descargar .zip",
+      "publishToRegistry": "Registrar en una lista",
       "uploadToDropbox": "Subir .zip a carpeta del registro",
       "registerInActive": "Registrar en {{name}}",
-      "noActiveRegistry": "Carga primero un registro en Registros y Nube para poder vincular este módulo.",
-      "uploadedAndRegistered": "Archivo subido a Dropbox y registrado correctamente"
+      "publishBlockedHint": "Corrige los errores bloqueantes en Validación antes de registrarlo en una lista.",
+      "connectToPublishHint": "Conecta tu cuenta de Dropbox en la barra superior para publicarlo directo en una lista.",
+      "noActiveRegistry": "Aún no tienes ninguna lista en Dropbox. Crea una primero en Listas en Dropbox.",
+      "uploadedAndRegistered": "Módulo subido y registrado en \"{{name}}\""
     },
-    "allClear": "Sin errores ni advertencias frente a la especificación oficial.",
-    "samplePreview": "Muestra de contenido",
-    "bundleEntriesTitle": "Entradas del paquete (.bundle)",
+    "publishModal": {
+      "title": "Publicar módulo en una lista",
+      "description": "Elige en qué lista (*.registry.json) de tu Dropbox quieres guardar este módulo.",
+      "targetRegistry": "Lista destino",
+      "targetFolder": "Se subirá a la carpeta: {{folder}}",
+      "entryDescription": "Nombre / descripción visible en MyBible",
+      "updateNotes": "Nota de actualización",
+      "confirm": "Subir y registrar",
+      "publishing": "Publicando en Dropbox…"
+    },
+    "allClear": "Todo correcto: este módulo cumple con la especificación oficial de MyBible.",
+    "samplePreview": "Vista previa del contenido",
+    "previewCols": {
+      "day": "Día",
+      "evening": "Momento",
+      "item": "Orden",
+      "book": "Libro",
+      "range": "Lectura"
+    },
+    "schemaLabels": {
+      "tables": "Tablas internas",
+      "indexes": "Índices SQLite",
+      "zipEntries": "Archivos dentro del .zip"
+    },
+    "bundleEntriesTitle": "Archivos dentro del paquete",
+    "technicalDetails": "Mostrar código técnico",
     "issues": {
       "missingInfoTable": "Falta la tabla obligatoria 'info'.",
       "invalidInfoKeyName": "Se detectó la clave heredada 'name' en 'info'; la abreviatura debe venir solo del nombre del archivo.",
@@ -245,8 +343,8 @@
   },
   "placeholders": {
     "plans": {
-      "title": "Estudio de Planes de Lectura (.plan)",
-      "description": "Este estudio especializado se implementará en el Hito 2 inmediatamente después del núcleo general."
+      "title": "Planes de Lectura",
+      "description": "Muy pronto podrás crear, organizar por días y equilibrar planes de lectura directamente desde aquí."
     },
     "authComplete": {
       "title": "Finalizando autenticación de Dropbox",

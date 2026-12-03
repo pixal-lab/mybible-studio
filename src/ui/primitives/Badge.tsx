@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
 export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -11,15 +11,17 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   info: 'bg-[var(--status-info-bg)] text-[var(--status-info)]',
 };
 
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: BadgeTone;
+  children: ReactNode;
+}
+
 export function Badge({
   tone = 'neutral',
   className = '',
   children,
-}: {
-  tone?: BadgeTone;
-  className?: string;
-  children: ReactNode;
-}) {
+  ...props
+}: BadgeProps) {
   return (
     <span
       className={[
@@ -29,6 +31,7 @@ export function Badge({
       ]
         .filter(Boolean)
         .join(' ')}
+      {...props}
     >
       {children}
     </span>

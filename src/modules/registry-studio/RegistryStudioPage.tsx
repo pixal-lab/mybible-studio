@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Check,
-  CloudUpload,
   Copy,
   Edit3,
   ExternalLink,
@@ -19,7 +18,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { dropboxClient, useSessionStore } from '@/application/stores/useSessionStore';
@@ -92,6 +91,10 @@ export function RegistryStudioPage() {
   const [selectedFolder, setSelectedFolder] = useState<string>('__ALL__');
   const [loadingRegistryPath, setLoadingRegistryPath] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<
+    'synced' | 'pending' | 'saving' | 'invalid' | 'error'
+  >('synced');
+  const [autoSaveErrorMsg, setAutoSaveErrorMsg] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isGeneratingSelfUrl, setIsGeneratingSelfUrl] = useState(false);
@@ -102,6 +105,11 @@ export function RegistryStudioPage() {
   const [switcherModalOpen, setSwitcherModalOpen] = useState(false);
   const [pendingSwitchPath, setPendingSwitchPath] = useState<string | null>(null);
   const [snapshotsModalOpen, setSnapshotsModalOpen] = useState(false);
+  const [advancedMode, setAdvancedMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem('mybible_studio_registry_advanced') === 'true';
+  });
+  const [showTechIssues, setShowTechIssues] = useState(false);
   const [entryModalState, setEntryModalState] = useState<{
     open: boolean;
     index: number | null;
@@ -230,6 +238,75 @@ export function RegistryStudioPage() {
     );
   }, [auditReport]);
 
+  const handleSave = useCallback(
+    async (options?: { overrideRev?: string; silent?: boolean }) => {
+      setIsSaving(true);
+      setAutoSaveStatus('saving');
+      setAutoSaveErrorMsg(null);
+      try {
+        const outcome = await saveRegistryToDropbox(options);
+        if (outcome.status === 'conflict') {
+          setConflictState({
+            remoteRev: outcome.remoteRev,
+            remoteData: outcome.remoteData,
+          });
+          setAutoSaveStatus('error');
+          return outcome;
+        }
+        if (outcome.status === 'invalid') {
+          setAutoSaveStatus('invalid');
+          return outcome;
+        }
+        const stillDirty = useWorkspaceStore.getState().activeRegistry?.isDirty ?? false;
+        setAutoSaveStatus(stillDirty ? 'pending' : 'synced');
+        return outcome;
+      } catch (err) {
+        const msg = formatError(err);
+        setAutoSaveStatus('error');
+        setAutoSaveErrorMsg(msg);
+        if (!options?.silent) {
+          pushToast({
+            tone: 'error',
+            title: t('common.status.error'),
+            description: msg,
+          });
+        }
+        return undefined;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [formatError, pushToast, saveRegistryToDropbox, t],
+  );
+
+  const activeEditVersion = activeRegistry?.editVersion ?? 0;
+  const activeIsDirty = activeRegistry?.isDirty ?? false;
+
+  // Debounced auto-save whenever the active registry has local changes
+  useEffect(() => {
+    if (!isConnected || !activeRegistryPath || !activeIsDirty || conflictState) {
+      if (!activeIsDirty && !isSaving) {
+        setAutoSaveStatus('synced');
+      }
+      return;
+    }
+
+    setAutoSaveStatus((prev) => (prev === 'saving' ? prev : 'pending'));
+    const timer = window.setTimeout(() => {
+      void handleSave({ silent: true });
+    }, 900);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeEditVersion,
+    activeIsDirty,
+    activeRegistryPath,
+    conflictState,
+    handleSave,
+    isConnected,
+    isSaving,
+  ]);
+
   if (!isConnected) {
     return (
       <div className="space-y-6">
@@ -248,6 +325,8 @@ export function RegistryStudioPage() {
 
   const performSelectRegistry = async (path: string) => {
     setLoadingRegistryPath(path);
+    setAutoSaveErrorMsg(null);
+    setAutoSaveStatus('synced');
     try {
       await loadRegistryFromDropbox(path);
     } catch (err) {
@@ -261,34 +340,20 @@ export function RegistryStudioPage() {
     }
   };
 
-  const requestSelectRegistry = (path: string) => {
+  const requestSelectRegistry = async (path: string) => {
     if (activeRegistry && path === activeRegistry.path) return;
     if (activeRegistry?.isDirty) {
-      setPendingSwitchPath(path);
-      return;
+      if (autoSaveStatus === 'invalid' || autoSaveStatus === 'error') {
+        setPendingSwitchPath(path);
+        return;
+      }
+      const outcome = await handleSave({ silent: true });
+      if (!outcome || outcome.status !== 'saved') {
+        setPendingSwitchPath(path);
+        return;
+      }
     }
     void performSelectRegistry(path);
-  };
-
-  const handleSave = async (overrideRev?: string) => {
-    setIsSaving(true);
-    try {
-      const outcome = await saveRegistryToDropbox(overrideRev);
-      if (outcome.status === 'conflict') {
-        setConflictState({
-          remoteRev: outcome.remoteRev,
-          remoteData: outcome.remoteData,
-        });
-      }
-    } catch (err) {
-      pushToast({
-        tone: 'error',
-        title: t('common.status.error'),
-        description: formatError(err),
-      });
-    } finally {
-      setIsSaving(false);
-    }
   };
 
   const handleCreateRegistry = async (params: {
@@ -419,38 +484,75 @@ export function RegistryStudioPage() {
     }
   };
 
+  const toggleAdvancedMode = () => {
+    setAdvancedMode((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('mybible_studio_registry_advanced', String(next));
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveModuleEntry = (removedEntry: RegistryModuleEntry, removedIdx: number) => {
+    updateActiveRegistryData((prev) => ({
+      ...prev,
+      modules: prev.modules.filter((_, i) => i !== removedIdx),
+    }));
+    pushToast({
+      tone: 'info',
+      title: t('registry.removedEntryToast', {
+        name: removedEntry.description || removedEntry.file_name,
+      }),
+      description: t('registry.removedEntryHint'),
+      action: {
+        label: t('registry.undo'),
+        onClick: () => {
+          updateActiveRegistryData((prev) => {
+            const copy = [...prev.modules];
+            const insertAt = Math.min(removedIdx, copy.length);
+            copy.splice(insertAt, 0, removedEntry);
+            return { ...prev, modules: copy };
+          });
+        },
+      },
+    });
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             {t('registry.title')}
           </h1>
-          <p className="max-w-[70ch] text-sm sm:text-base text-[var(--text-secondary)]">
+          <p className="max-w-[65ch] text-sm sm:text-base text-[var(--text-secondary)]">
             {t('registry.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            iconPosition="leading"
+          <button
+            type="button"
             onClick={() => void filesQuery.refetch()}
             disabled={filesQuery.isFetching}
+            aria-label={t('common.refresh')}
+            title={t('common.refresh')}
+            className="inline-flex size-11 md:size-10 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[var(--shadow-border)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
           >
             <RefreshCw
               className={`size-4 ${filesQuery.isFetching ? 'animate-spin' : ''}`}
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span>{t('common.refresh')}</span>
-          </Button>
+          </button>
+
           <Button
-            variant="secondary"
+            variant="primary"
             iconPosition="leading"
             onClick={() => setCreateModalOpen(true)}
           >
-            <FolderPlus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            <FolderPlus className="size-4" strokeWidth={2} aria-hidden="true" />
             <span>{t('registry.createRegistry')}</span>
           </Button>
         </div>
@@ -468,212 +570,305 @@ export function RegistryStudioPage() {
         </div>
       )}
 
-      {/* Active registry & switcher bar */}
-      <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="block text-xs font-medium text-[var(--text-secondary)]">
-              {t('registry.selectRegistry')}
-            </span>
-            {filesQuery.isLoading ? (
-              <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
-            ) : registryFiles.length === 0 ? (
-              <p className="py-1 text-sm text-[var(--text-secondary)]">
-                {t('registry.noRegistriesFound')}
-              </p>
-            ) : activeRegistry ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex min-w-0 items-center gap-2">
-                  <FileJson2
-                    className="size-4.5 shrink-0 text-[var(--accent-primary)]"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span className="break-all font-mono text-base font-semibold text-[var(--text-primary)]">
+      {/* Primary Workspace Card: Clear focal hierarchy */}
+      <section className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5">
+        {filesQuery.isLoading ? (
+          <div className="space-y-3">
+            <div className="h-7 w-56 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+            <div className="h-11 w-full animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+          </div>
+        ) : registryFiles.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-[var(--text-secondary)]">
+              {t('registry.noRegistriesFound')}
+            </p>
+            <Button
+              variant="primary"
+              iconPosition="leading"
+              onClick={() => setCreateModalOpen(true)}
+            >
+              <FolderPlus className="size-4" strokeWidth={2} aria-hidden="true" />
+              <span>{t('registry.createRegistry')}</span>
+            </Button>
+          </div>
+        ) : activeRegistry ? (
+          <>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                    {activeRegistry.data.description || activeRegistry.data.file_name}
+                  </h2>
+
+                  {autoSaveStatus === 'saving' || isSaving ? (
+                    <Badge tone="info">
+                      <Loader2 className="size-3 animate-spin" strokeWidth={2} aria-hidden="true" />
+                      <span>{t('registry.saving')}</span>
+                    </Badge>
+                  ) : autoSaveStatus === 'error' ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <Badge tone="danger" title={autoSaveErrorMsg ?? undefined}>
+                        {t('registry.autoSaveError')}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => void handleSave()}
+                        className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        {t('common.retry')}
+                      </button>
+                    </div>
+                  ) : autoSaveStatus === 'invalid' ? (
+                    <Badge tone="warning">{t('registry.autoSaveInvalid')}</Badge>
+                  ) : activeRegistry.isDirty || autoSaveStatus === 'pending' ? (
+                    <div className="inline-flex items-center gap-2">
+                      <Badge tone="warning">{t('registry.autoSavePending')}</Badge>
+                      <button
+                        type="button"
+                        onClick={() => void handleSave()}
+                        className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        {t('registry.saveRegistry')}
+                      </button>
+                    </div>
+                  ) : (
+                    <Badge tone="success">
+                      <Check className="size-3" strokeWidth={2.25} aria-hidden="true" />
+                      <span>{t('registry.autoSaveSynced')}</span>
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1.5 font-mono">
+                    <FileJson2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     {activeRegistry.data.file_name}
                   </span>
-                </div>
-                <Badge>
-                  <Folder className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="font-mono">
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <Folder className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     {getRegistryParentFolder(activeRegistry.path) || t('registry.rootFolder')}
                   </span>
-                </Badge>
-                {activeRegistry.isDirty && (
-                  <Badge tone="warning">{t('registry.unsavedLabel')}</Badge>
-                )}
+                </div>
               </div>
-            ) : null}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {registryFiles.length > 0 && (
-              <Button
-                variant="secondary"
-                iconPosition="leading"
-                onClick={() => setSwitcherModalOpen(true)}
-              >
-                <ArrowLeftRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                <span className="tabular-nums">
-                  {t('registry.switchRegistry', { count: registryFiles.length })}
-                </span>
-              </Button>
-            )}
-
-            {activeRegistry && (
-              <>
-                <Button
-                  variant="secondary"
-                  iconPosition="leading"
-                  onClick={() => setSnapshotsModalOpen(true)}
-                >
-                  <History className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="tabular-nums">
-                    {t('registry.snapshotsBtn', { count: snapshotsQuery.data?.length ?? 0 })}
-                  </span>
-                </Button>
-
-                <Button
-                  variant="primary"
-                  iconPosition="leading"
-                  disabled={isSaving || !activeRegistry.isDirty}
-                  onClick={() => void handleSave()}
-                >
-                  {isSaving ? (
-                    <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-                  ) : (
-                    <CloudUpload className="size-4" strokeWidth={2} aria-hidden="true" />
-                  )}
-                  <span>{isSaving ? t('registry.saving') : t('registry.saveRegistry')}</span>
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Quick-switch strip when 2..5 registries exist */}
-        {registryFiles.length > 1 && registryFiles.length <= 5 && (
-          <div className="flex flex-wrap gap-2 border-t border-[var(--border-structural)] pt-3">
-            {registryFiles.map((file) => {
-              const isCurrent = file.pathDisplay === activeRegistry?.path;
-              const folder = getRegistryParentFolder(file.pathDisplay);
-              return (
-                <button
-                  key={file.pathLower}
-                  type="button"
-                  onClick={() => requestSelectRegistry(file.pathDisplay)}
-                  className={[
-                    'inline-flex min-h-10 items-center gap-2 rounded-xl px-3 py-1.5 text-xs cursor-pointer',
-                    'transition-[background-color,color,box-shadow] duration-[var(--duration-quick)]',
-                    isCurrent
-                      ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold shadow-[var(--shadow-border)]'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                  ].join(' ')}
-                >
-                  <span className="font-mono">{file.name}</span>
-                  <span className="opacity-70 font-mono">
-                    {folder || '/'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {loadingRegistryPath && (
-          <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-            <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
-            <span>{t('common.loading')}</span>
-          </div>
-        )}
-
-        {activeRegistry && !loadingRegistryPath && (
-          <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-structural)] pt-4 lg:grid-cols-12">
-            <div className="space-y-1.5 lg:col-span-5">
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                {t('registry.createDescLabel')}
-              </label>
-              <input
-                type="text"
-                value={activeRegistry.data.description}
-                onChange={(e) =>
-                  updateActiveRegistryData((prev) => ({ ...prev, description: e.target.value }))
-                }
-                className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base md:text-sm text-[var(--text-primary)]"
-              />
-            </div>
-
-            <div className="space-y-1.5 lg:col-span-7">
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                {t('registry.selfUrlLabel')}
-              </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="url"
-                  value={activeRegistry.data.url}
-                  onChange={(e) =>
-                    updateActiveRegistryData((prev) => ({ ...prev, url: e.target.value }))
-                  }
-                  placeholder="https://dl.dropbox.com/..."
-                  className="min-w-0 flex-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)]"
-                />
-                <div className="flex gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {registryFiles.length > 1 && (
                   <Button
                     variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => setSwitcherModalOpen(true)}
+                  >
+                    <ArrowLeftRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="tabular-nums">
+                      {t('registry.switchRegistry', { count: registryFiles.length })}
+                    </span>
+                  </Button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={toggleAdvancedMode}
+                  aria-expanded={advancedMode}
+                  aria-pressed={advancedMode}
+                  className={[
+                    'inline-flex min-h-11 md:min-h-10 items-center gap-2 rounded-xl ps-3.5 pe-4 py-2 text-sm font-medium cursor-pointer',
+                    'transition-[background-color,color,box-shadow,transform] duration-[var(--duration-quick)] active:scale-[0.96]',
+                    advancedMode
+                      ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] shadow-[var(--shadow-border)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)] hover:bg-[var(--bg-subtle)]',
+                  ].join(' ')}
+                >
+                  <Edit3 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t('registry.advancedMode')}</span>
+                </button>
+
+                {activeRegistry.data.url ? (
+                  <Button
+                    variant="primary"
+                    iconPosition="leading"
+                    onClick={() => void handleCopySelfUrl()}
+                  >
+                    {copiedUrl ? (
+                      <Check className="size-4" strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Copy className="size-4" strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span>{t('registry.copyForMyBible')}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
                     iconPosition="leading"
                     disabled={isGeneratingSelfUrl}
                     onClick={() => void handleGenerateSelfUrl()}
                   >
-                    <Link2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t('registry.generateSelfUrl')}</span>
+                    {isGeneratingSelfUrl ? (
+                      <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Link2 className="size-4" strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span>{t('registry.activateForMyBible')}</span>
                   </Button>
-                  {activeRegistry.data.url && (
-                    <Button
-                      variant="secondary"
-                      iconPosition="leading"
-                      onClick={() => void handleCopySelfUrl()}
-                    >
-                      {copiedUrl ? (
-                        <Check className="size-4 text-[var(--status-success)]" strokeWidth={2} aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                      )}
-                      <span className="sr-only sm:not-sr-only">{t('registry.copyUrl')}</span>
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
             </div>
-          </div>
-        )}
+
+            {activeRegistry.data.url && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('registry.myBibleLinkHint')}
+              </p>
+            )}
+
+            {loadingRegistryPath && (
+              <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                <Loader2 className="size-4 animate-spin" strokeWidth={2} aria-hidden="true" />
+                <span>{t('common.loading')}</span>
+              </div>
+            )}
+
+            {/* Registry edit & technical panel (toggled by the card's Editar button) */}
+            <div
+              inert={!advancedMode ? true : undefined}
+              aria-hidden={!advancedMode}
+              className={[
+                'grid transition-[grid-template-rows] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]',
+                advancedMode ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+              ].join(' ')}
+            >
+              <div className="overflow-hidden">
+                <div className="space-y-4 border-t border-[var(--border-structural)] pt-4">
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {t('registry.advancedSectionDesc')}
+                  </p>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                      <div className="space-y-1.5 lg:col-span-5">
+                        <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                          {t('registry.createDescLabel')}
+                        </label>
+                        <input
+                          type="text"
+                          value={activeRegistry.data.description}
+                          onChange={(e) =>
+                            updateActiveRegistryData((prev) => ({
+                              ...prev,
+                              description: e.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-base md:text-sm text-[var(--text-primary)]"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5 lg:col-span-7">
+                        <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                          {t('registry.selfUrlLabel')}
+                        </label>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <input
+                            type="url"
+                            value={activeRegistry.data.url}
+                            onChange={(e) =>
+                              updateActiveRegistryData((prev) => ({ ...prev, url: e.target.value }))
+                            }
+                            placeholder="https://dl.dropbox.com/..."
+                            className="min-w-0 flex-1 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)]"
+                          />
+                          <Button
+                            variant="secondary"
+                            iconPosition="leading"
+                            disabled={isGeneratingSelfUrl}
+                            onClick={() => void handleGenerateSelfUrl()}
+                            className="shrink-0"
+                          >
+                            <Link2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{t('registry.generateSelfUrl')}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="font-mono text-xs text-[var(--text-muted)]">
+                        rev: {activeRegistry.rev}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          iconPosition="leading"
+                          onClick={() => setSnapshotsModalOpen(true)}
+                        >
+                          <History className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="tabular-nums">
+                            {t('registry.snapshotsBtn', {
+                              count: snapshotsQuery.data?.length ?? 0,
+                            })}
+                          </span>
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          iconPosition="leading"
+                          onClick={() =>
+                            setEntryModalState({ open: true, index: null, initial: null })
+                          }
+                        >
+                          <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+                          <span>{t('registry.addManual')}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+              </div>
+            </div>
+          </>
+        ) : null}
       </section>
 
-      {/* Audit warnings & quick fix */}
+      {/* Friendly Audit Notice */}
       {activeRegistry && totalAuditIssues > 0 && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning)] sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <div className="space-y-1">
+        <div className="rounded-2xl bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning)] space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-medium">
+                  {t('registry.friendlyIssuesSummary', { count: totalAuditIssues })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowTechIssues((v) => !v)}
+                  className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                >
+                  {showTechIssues || advancedMode
+                    ? t('registry.hideTechnicalDetails')
+                    : t('registry.showTechnicalDetails')}
+                </button>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              iconPosition="leading"
+              onClick={normalizeRegistryFields}
+              className="shrink-0"
+            >
+              <Wand2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t('registry.fixIssues')}</span>
+            </Button>
+          </div>
+
+          {(showTechIssues || advancedMode) && (
+            <ul className="space-y-1 border-t border-black/10 dark:border-white/10 pt-2.5 text-xs">
               {auditReport?.issues.map((issue) => (
-                <p key={issue.code}>{t(issue.messageKey, issue.params)}</p>
+                <li key={issue.code}>• {t(issue.messageKey, issue.params)}</li>
               ))}
               {auditReport?.entryDiagnostics
                 .flatMap((d) => d.issues)
-                .slice(0, 4)
+                .slice(0, 6)
                 .map((issue, i) => (
-                  <p key={`${issue.code}-${i}`}>{t(issue.messageKey, issue.params)}</p>
+                  <li key={`${issue.code}-${i}`}>• {t(issue.messageKey, issue.params)}</li>
                 ))}
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            iconPosition="leading"
-            onClick={normalizeRegistryFields}
-            className="shrink-0"
-          >
-            <Wand2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>{t('registry.fixIssues')}</span>
-          </Button>
+            </ul>
+          )}
         </div>
       )}
 
@@ -710,34 +905,19 @@ export function RegistryStudioPage() {
               </button>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative min-w-0 sm:w-64">
-                <Search
-                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder={t('registry.filterPlaceholder')}
-                  className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] ps-9 pe-3 py-2 text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-                />
-              </div>
-
-              {activeTab === 'modules' && (
-                <Button
-                  variant="secondary"
-                  iconPosition="leading"
-                  onClick={() =>
-                    setEntryModalState({ open: true, index: null, initial: null })
-                  }
-                >
-                  <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
-                  <span>{t('registry.addManual')}</span>
-                </Button>
-              )}
+            <div className="relative min-w-0 sm:w-64">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={t('registry.filterPlaceholder')}
+                className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] ps-9 pe-3 py-2 text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              />
             </div>
           </div>
 
@@ -748,14 +928,16 @@ export function RegistryStudioPage() {
               </div>
             ) : (
               <>
-                {/* Desktop table */}
+                {/* Desktop table: human description first, clean action hierarchy */}
                 <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
                   <table className="w-full border-collapse text-start text-sm">
                     <thead>
                       <tr className="border-b border-[var(--border-structural)] text-xs font-semibold text-[var(--text-secondary)]">
-                        <th className="px-4 py-3 text-start">{t('registry.columns.fileName')}</th>
                         <th className="px-4 py-3 text-start">{t('registry.columns.description')}</th>
-                        <th className="px-4 py-3 text-start">{t('registry.columns.language')}</th>
+                        <th className="px-4 py-3 text-start">{t('registry.columns.fileName')}</th>
+                        {advancedMode && (
+                          <th className="px-4 py-3 text-start">{t('registry.columns.language')}</th>
+                        )}
                         <th className="px-4 py-3 text-start">{t('registry.columns.updated')}</th>
                         <th className="px-4 py-3 text-end">{t('registry.columns.actions')}</th>
                       </tr>
@@ -764,33 +946,14 @@ export function RegistryStudioPage() {
                       {filteredModules.map(({ entry, idx }) => {
                         const parsed = parseModuleFileName(entry.file_name);
                         const diag = auditReport?.entryDiagnostics[idx];
-                        const hasErrors = (diag?.issues.length ?? 0) > 0;
+                        const hasIssues = (diag?.issues.length ?? 0) > 0;
                         return (
                           <tr
                             key={`${entry.file_name}-${idx}`}
                             className="hover:bg-[var(--bg-subtle)] transition-[background-color] duration-[var(--duration-quick)]"
                           >
-                            <td className="px-4 py-3">
-                              <div className="flex flex-col gap-1">
-                                <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
-                                  {entry.file_name}
-                                </span>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {parsed && (
-                                    <Badge tone="accent">
-                                      {t(`moduleTypes.${parsed.moduleType}`)}
-                                    </Badge>
-                                  )}
-                                  {hasErrors && (
-                                    <Badge tone="warning">
-                                      {diag?.issues.length}
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 max-w-xs">
-                              <p className="truncate text-[var(--text-primary)]">
+                            <td className="px-4 py-3.5 max-w-sm">
+                              <p className="font-medium text-[var(--text-primary)]">
                                 {entry.description}
                               </p>
                               {entry.update_info && (
@@ -799,54 +962,71 @@ export function RegistryStudioPage() {
                                 </p>
                               )}
                             </td>
-                            <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
-                              {entry.language_code || '—'}
+                            <td className="px-4 py-3.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {parsed && (
+                                  <Badge tone="accent">
+                                    {t(`moduleTypes.${parsed.moduleType}`)}
+                                  </Badge>
+                                )}
+                                <span className="font-mono text-xs text-[var(--text-secondary)]">
+                                  {entry.file_name}
+                                </span>
+                                {hasIssues && (
+                                  <Badge tone="warning">{diag?.issues.length}</Badge>
+                                )}
+                              </div>
                             </td>
-                            <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                            {advancedMode && (
+                              <td className="px-4 py-3.5 font-mono text-xs text-[var(--text-secondary)]">
+                                {entry.language_code || '—'}
+                              </td>
+                            )}
+                            <td className="px-4 py-3.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                               {entry.update_date}
                             </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center justify-end gap-1">
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  variant="secondary"
+                                  iconPosition="leading"
+                                  onClick={() =>
+                                    setEntryModalState({ open: true, index: idx, initial: entry })
+                                  }
+                                  className="min-h-9 px-3 py-1.5 text-xs"
+                                >
+                                  <Edit3 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>{t('common.edit')}</span>
+                                </Button>
+
                                 <button
                                   type="button"
                                   title={t('registry.actions.inspect')}
                                   aria-label={t('registry.actions.inspect')}
                                   onClick={() => void handleInspectRegisteredEntry(entry)}
-                                  className="inline-flex size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--accent-primary)] cursor-pointer"
+                                  className="inline-flex size-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--accent-primary)] cursor-pointer"
                                 >
                                   <SearchCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
                                 </button>
-                                <a
-                                  href={entry.download_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  aria-label={entry.download_url}
-                                  className="inline-flex size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
-                                >
-                                  <ExternalLink className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                                </a>
-                                <button
-                                  type="button"
-                                  title={t('registry.actions.edit')}
-                                  aria-label={t('registry.actions.edit')}
-                                  onClick={() =>
-                                    setEntryModalState({ open: true, index: idx, initial: entry })
-                                  }
-                                  className="inline-flex size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] cursor-pointer"
-                                >
-                                  <Edit3 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                                </button>
+
+                                {advancedMode && (
+                                  <a
+                                    href={entry.download_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={entry.download_url}
+                                    className="inline-flex size-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
+                                  >
+                                    <ExternalLink className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                                  </a>
+                                )}
+
                                 <button
                                   type="button"
                                   title={t('registry.actions.removeFromRegistry')}
                                   aria-label={t('registry.actions.removeFromRegistry')}
-                                  onClick={() =>
-                                    updateActiveRegistryData((prev) => ({
-                                      ...prev,
-                                      modules: prev.modules.filter((_, i) => i !== idx),
-                                    }))
-                                  }
-                                  className="inline-flex size-10 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)] cursor-pointer"
+                                  onClick={() => handleRemoveModuleEntry(entry, idx)}
+                                  className="inline-flex size-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)] cursor-pointer"
                                 >
                                   <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
                                 </button>
@@ -859,7 +1039,7 @@ export function RegistryStudioPage() {
                   </table>
                 </div>
 
-                {/* Mobile card list */}
+                {/* Mobile card list: description primary */}
                 <ul className="space-y-3 md:hidden">
                   {filteredModules.map(({ entry, idx }) => {
                     const parsed = parseModuleFileName(entry.file_name);
@@ -871,11 +1051,11 @@ export function RegistryStudioPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 space-y-1">
-                            <p className="break-all font-mono text-xs font-semibold text-[var(--text-primary)]">
-                              {entry.file_name}
-                            </p>
-                            <p className="text-sm text-[var(--text-primary)]">
+                            <p className="text-sm font-semibold text-[var(--text-primary)]">
                               {entry.description}
+                            </p>
+                            <p className="break-all font-mono text-xs text-[var(--text-muted)]">
+                              {entry.file_name}
                             </p>
                           </div>
                           <span className="shrink-0 font-mono text-xs text-[var(--text-muted)] tabular-nums">
@@ -887,22 +1067,15 @@ export function RegistryStudioPage() {
                           {parsed && (
                             <Badge tone="accent">{t(`moduleTypes.${parsed.moduleType}`)}</Badge>
                           )}
-                          {entry.language_code && <Badge>{entry.language_code}</Badge>}
+                          {advancedMode && entry.language_code && (
+                            <Badge>{entry.language_code}</Badge>
+                          )}
                           {(diag?.issues.length ?? 0) > 0 && (
                             <Badge tone="warning">{diag?.issues.length}</Badge>
                           )}
                         </div>
 
                         <div className="flex flex-wrap gap-2 pt-1">
-                          <Button
-                            variant="secondary"
-                            iconPosition="leading"
-                            onClick={() => void handleInspectRegisteredEntry(entry)}
-                            className="flex-1"
-                          >
-                            <SearchCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{t('registry.actions.inspect')}</span>
-                          </Button>
                           <Button
                             variant="secondary"
                             iconPosition="leading"
@@ -914,16 +1087,21 @@ export function RegistryStudioPage() {
                             <Edit3 className="size-4" strokeWidth={1.75} aria-hidden="true" />
                             <span>{t('common.edit')}</span>
                           </Button>
+                          <Button
+                            variant="ghost"
+                            iconPosition="leading"
+                            onClick={() => void handleInspectRegisteredEntry(entry)}
+                            className="flex-1"
+                          >
+                            <SearchCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{t('registry.actions.inspect')}</span>
+                          </Button>
                           <button
                             type="button"
+                            title={t('registry.actions.removeFromRegistry')}
                             aria-label={t('registry.actions.removeFromRegistry')}
-                            onClick={() =>
-                              updateActiveRegistryData((prev) => ({
-                                ...prev,
-                                modules: prev.modules.filter((_, i) => i !== idx),
-                              }))
-                            }
-                            className="inline-flex size-11 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--status-danger)]"
+                            onClick={() => handleRemoveModuleEntry(entry, idx)}
+                            className="inline-flex size-11 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
                           >
                             <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
                           </button>
@@ -936,44 +1114,28 @@ export function RegistryStudioPage() {
             )
           ) : (
             <div className="space-y-3">
-              {/* Folder filter bar */}
+              {/* Compact folder filter select */}
               <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                <label
+                  htmlFor="cloud-folder-filter"
+                  className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]"
+                >
                   <Folder className="size-4 text-[var(--accent-primary)]" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{t('registry.folderFilterLabel')}:</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFolder('__ALL__')}
-                    className={[
-                      'min-h-9 rounded-lg px-3 py-1 font-mono text-xs cursor-pointer transition-[background-color,color]',
-                      selectedFolder === '__ALL__'
-                        ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    ].join(' ')}
-                  >
-                    {t('registry.allFolders')}
-                  </button>
-                  {availableFolders.map((folder) => {
-                    const active = selectedFolder === folder;
-                    return (
-                      <button
-                        key={folder}
-                        type="button"
-                        onClick={() => setSelectedFolder(folder)}
-                        className={[
-                          'min-h-9 rounded-lg px-3 py-1 font-mono text-xs cursor-pointer transition-[background-color,color]',
-                          active
-                            ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                        ].join(' ')}
-                      >
-                        {folder}
-                      </button>
-                    );
-                  })}
-                </div>
+                  <span>{t('registry.folderFilterLabel')}</span>
+                </label>
+                <select
+                  id="cloud-folder-filter"
+                  value={selectedFolder}
+                  onChange={(e) => setSelectedFolder(e.target.value)}
+                  className="w-full sm:w-72 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base md:text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none cursor-pointer"
+                >
+                  <option value="__ALL__">{t('registry.allFolders')}</option>
+                  {availableFolders.map((folder) => (
+                    <option key={folder} value={folder}>
+                      {folder}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {filteredCloudFiles.length === 0 ? (
@@ -1118,7 +1280,7 @@ export function RegistryStudioPage() {
         }}
         onOverwriteWithRemoteRev={async (remoteRev) => {
           setConflictState(null);
-          await handleSave(remoteRev);
+          await handleSave({ overrideRev: remoteRev });
         }}
       />
 

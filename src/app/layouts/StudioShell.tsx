@@ -4,7 +4,6 @@ import {
   CalendarRange,
   Cloud,
   CloudOff,
-  Database,
   FolderSync,
   LayoutDashboard,
   Loader2,
@@ -13,11 +12,12 @@ import {
   Moon,
   SearchCheck,
   Sun,
+  Terminal,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAppStore } from '@/application/stores/useAppStore';
 import { useSessionStore } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
@@ -97,11 +97,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <div className="border-t border-[var(--border-structural)] pt-3 px-2">
-        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] font-mono">
-          <Database className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="truncate">mybible-studio.pahumada.cl</span>
-        </div>
+      <div className="border-t border-[var(--border-structural)] pt-3">
+        <NavLink to="/tech" onClick={onNavigate} className={linkClasses}>
+          <Terminal className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="truncate">{t('app.nav.techSpecs')}</span>
+        </NavLink>
       </div>
     </nav>
   );
@@ -196,14 +196,14 @@ export function StudioShell({ children }: { children: ReactNode }) {
             </Dialog.Portal>
           </Dialog.Root>
 
-          <div className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none">
             <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-primary)]">
               <BookOpen className="size-4" strokeWidth={2} aria-hidden="true" />
             </span>
             <span className="truncate text-base font-semibold tracking-tight">
               {t('app.name')}
             </span>
-          </div>
+          </Link>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -235,6 +235,9 @@ export function StudioShell({ children }: { children: ReactNode }) {
               ) : (
                 <CloudOff className="size-3.5 text-[var(--text-muted)]" strokeWidth={1.75} aria-hidden="true" />
               )}
+              <span className="sm:hidden">
+                {isConnecting ? t('topbar.dropbox.connecting') : t('topbar.dropbox.connectShort')}
+              </span>
               <span className="hidden sm:inline">
                 {isConnecting ? t('topbar.dropbox.connecting') : t('topbar.dropbox.connect')}
               </span>

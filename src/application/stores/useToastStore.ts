@@ -2,11 +2,17 @@ import { create } from 'zustand';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: string;
   tone: ToastTone;
   title: string;
   description?: string;
+  action?: ToastAction;
   isClosing?: boolean;
 }
 

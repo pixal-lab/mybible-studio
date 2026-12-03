@@ -6,6 +6,7 @@ export interface ActiveRegistryState {
   rev: string;
   data: ExtraModuleRegistry;
   isDirty: boolean;
+  editVersion: number;
 }
 
 export interface PendingInspectorPayload {
@@ -14,15 +15,19 @@ export interface PendingInspectorPayload {
   dropboxPath?: string;
 }
 
+type SetActiveRegistryInput =
+  | (Omit<ActiveRegistryState, 'editVersion'> & { editVersion?: number })
+  | null;
+
 interface WorkspaceState {
   activeRegistry: ActiveRegistryState | null;
   pendingInspector: PendingInspectorPayload | null;
-  setActiveRegistry: (registry: ActiveRegistryState | null) => void;
+  setActiveRegistry: (registry: SetActiveRegistryInput) => void;
   updateActiveRegistryData: (
     updater: (prev: ExtraModuleRegistry) => ExtraModuleRegistry,
   ) => void;
   upsertModuleInActiveRegistry: (entry: RegistryModuleEntry) => void;
-  markRegistrySaved: (rev: string, data: ExtraModuleRegistry) => void;
+  markRegistrySaved: (rev: string, savedVersion: number) => void;
   setPendingInspector: (payload: PendingInspectorPayload | null) => void;
 }
 
@@ -41,7 +46,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     if (typeof window !== 'undefined' && registry) {
       window.localStorage.setItem(ACTIVE_PATH_STORAGE_KEY, registry.path);
     }
-    set({ activeRegistry: registry });
+    set({
+      activeRegistry: registry
+        ? { ...registry, editVersion: registry.editVersion ?? 0 }
+        : null,
+    });
   },
 
   updateActiveRegistryData: (updater) =>
@@ -52,6 +61,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
           ...state.activeRegistry,
           data: updater(state.activeRegistry.data),
           isDirty: true,
+          editVersion: state.activeRegistry.editVersion + 1,
         },
       };
     }),
@@ -76,19 +86,20 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
             modules: nextModules,
           },
           isDirty: true,
+          editVersion: state.activeRegistry.editVersion + 1,
         },
       };
     }),
 
-  markRegistrySaved: (rev, data) =>
+  markRegistrySaved: (rev, savedVersion) =>
     set((state) => {
       if (!state.activeRegistry) return state;
+      const stillDirty = state.activeRegistry.editVersion !== savedVersion;
       return {
         activeRegistry: {
           ...state.activeRegistry,
           rev,
-          data,
-          isDirty: false,
+          isDirty: stillDirty,
         },
       };
     }),

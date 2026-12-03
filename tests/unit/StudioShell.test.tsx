@@ -11,13 +11,13 @@ describe('App shell & i18n', () => {
   it('renders in Spanish and switches dynamically to English', async () => {
     render(<App />);
 
-    expect(await screen.findByText('Base lista para MyBible Studio')).toBeInTheDocument();
+    expect(await screen.findByText('Tu estudio para MyBible')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('es');
 
     const enButton = screen.getByRole('button', { name: 'en' });
     fireEvent.click(enButton);
 
-    expect(await screen.findByText('MyBible Studio foundation ready')).toBeInTheDocument();
+    expect(await screen.findByText('Your MyBible Studio')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('en');
   });
 });

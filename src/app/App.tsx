@@ -18,6 +18,12 @@ const InspectorPage = lazy(() =>
   })),
 );
 
+const TechSpecsPage = lazy(() =>
+  import('@/app/pages/TechSpecsPage').then((m) => ({
+    default: m.TechSpecsPage,
+  })),
+);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -55,6 +61,7 @@ export function App() {
                   />
                 }
               />
+              <Route path="/tech" element={<TechSpecsPage />} />
               <Route path="/auth/complete" element={<AuthCompletePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
