@@ -366,6 +366,7 @@ export function InspectorPage() {
         ref={fileInputRef}
         type="file"
         accept=".sqlite3,.SQLite3,.zip"
+        aria-label={t('inspector.dropTitle')}
         onChange={(e) => void handleFileInput(e)}
         className="sr-only"
       />

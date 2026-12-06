@@ -109,7 +109,7 @@ function ActiveListSwitcher({ onAction }: { onAction?: () => void }) {
           onAction?.();
           setRegistrySwitcherOpen(true);
         }}
-        aria-label={t('app.workspace.changeList')}
+        title={t('app.workspace.changeList')}
         className={[
           'flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start cursor-pointer',
           'transition-[background-color,box-shadow,transform] duration-[var(--duration-quick)] active:scale-[0.98]',
@@ -381,7 +381,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setRegistrySwitcherOpen(true)}
-              aria-label={t('app.workspace.changeList')}
+              title={t('app.workspace.changeList')}
               className="inline-flex md:hidden min-h-10 max-w-32 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:scale-[0.96]"
             >
               <FileJson2

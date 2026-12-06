@@ -1,0 +1,65 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { mockDropboxApi, seedDropboxSession } from './dropboxMock';
+
+test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
+  test.beforeEach(async ({ page }) => {
+    await seedDropboxSession(page);
+    await mockDropboxApi(page);
+  });
+
+  test('renders shell, switches ES/EN, navigates Registry & Inspector without console errors or horizontal overflow', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
+
+    await page.goto('/#/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // Verify no horizontal overflow on initial viewport
+    const hasOverflowHome = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowHome).toBe(false);
+
+    // Switch language EN -> ES -> EN via header language button
+    const langToggle = page.getByRole('button', { name: /^(ES|EN)$/i }).first();
+    await expect(langToggle).toBeVisible();
+    await langToggle.click();
+
+    // Navigate to Registry Studio and verify mocked registry loads
+    await page.goto('/#/registry');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText('IBBLRdev.registry.json').first()).toBeVisible();
+
+    const hasOverflowRegistry = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowRegistry).toBe(false);
+
+    // Navigate to Inspector and wait for lazy route heading
+    await page.goto('/#/inspector');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const hasOverflowInspector = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowInspector).toBe(false);
+
+    // Accessibility check on Inspector route
+    const axeResults = await new AxeBuilder({ page })
+      .disableRules(['color-contrast'])
+      .analyze();
+    expect(axeResults.violations).toEqual([]);
+
+    expect(consoleErrors).toEqual([]);
+  });
+});

@@ -31,12 +31,14 @@ export function ToastStack() {
     >
       {toasts.map((toast) => {
         const Icon = TONE_ICON[toast.tone];
+        const hasSecondaryContent = Boolean(toast.description || toast.action);
         return (
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
             className={[
-              'pointer-events-auto flex w-full items-start gap-3 rounded-2xl p-3.5 shadow-[var(--shadow-elevated)]',
+              'pointer-events-auto flex w-full gap-3 rounded-2xl p-3.5 shadow-[var(--shadow-elevated)]',
+              hasSecondaryContent ? 'items-start' : 'items-center',
               'transition-[opacity,transform,filter] duration-[var(--duration-medium)] ease-[var(--ease-smooth-out)]',
               toast.isClosing
                 ? 'opacity-0 translate-y-2 blur-[2px]'
@@ -44,7 +46,11 @@ export function ToastStack() {
               TONE_CLASSES[toast.tone],
             ].join(' ')}
           >
-            <Icon className="mt-0.5 size-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <Icon
+              className={hasSecondaryContent ? 'mt-0.5 size-4.5 shrink-0' : 'size-4.5 shrink-0'}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-semibold text-[var(--text-primary)]">{toast.title}</p>
               {toast.description && (
