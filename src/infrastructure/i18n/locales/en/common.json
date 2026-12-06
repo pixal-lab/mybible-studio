@@ -3,17 +3,35 @@
     "name": "MyBible Studio",
     "tagline": "Organize your MyBible lists and modules",
     "nav": {
-      "coreSection": "Main",
-      "studioSection": "Creation",
-      "futureSection": "Coming later",
+      "listEnvSection": "List Environment",
+      "generalSection": "General Tools",
+      "futureSection": "Coming in this list",
       "dashboard": "Home",
-      "registry": "Dropbox Lists",
+      "registry": "List Modules",
       "inspector": "Module Inspector",
       "readingPlans": "Reading Plans",
       "devotionsDeferred": "Daily Devotions (coming soon)",
       "techSpecs": "Technical & Dev Specs",
       "openMenu": "Open navigation menu",
       "closeMenu": "Close navigation menu"
+    },
+    "workspace": {
+      "activeListLabel": "Active list",
+      "noActiveList": "No active list",
+      "selectListPrompt": "Select…",
+      "selectListShort": "No list",
+      "connectDropboxFirst": "Connect Dropbox to start",
+      "changeList": "Switch list",
+      "closeList": "Close list",
+      "closedListToast": "List closed",
+      "pendingChangesShort": "Pending",
+      "noListCardTitle": "Choose a list to work on",
+      "reopenLast": "Reopen {{name}}",
+      "seeAllLists": "View all ({{count}})",
+      "activeSummaryTitle": "{{name}}",
+      "activeSummaryModules_one": "1 module",
+      "activeSummaryModules_other": "{{count}} modules",
+      "goToModules": "Open list"
     }
   },
   "topbar": {
@@ -75,16 +93,16 @@
     }
   },
   "home": {
-    "title": "Your MyBible Studio",
-    "subtitle": "Organize module lists in Dropbox, check module files before sharing, and build new MyBible-ready resources.",
+    "title": "MyBible Studio",
+    "subtitle": "Manage your Dropbox lists, validate modules, and build MyBible resources.",
     "openAction": "Open",
     "cards": {
-      "registryTitle": "Dropbox Lists",
-      "registryDesc": "Create and organize download lists so anyone can install modules directly inside MyBible.",
+      "registryTitle": "List Modules",
+      "registryDesc": "Manage modules, links, and files in your list.",
       "inspectorTitle": "Module Inspector",
-      "inspectorDesc": "Open any .zip or .SQLite3 file to verify MyBible compatibility and publish it to any of your lists.",
+      "inspectorDesc": "Validate .zip or .SQLite3 files before publishing.",
       "plansTitle": "Reading Plans",
-      "plansDesc": "Build and fine-tune day-by-day reading schedules with balanced passages, calendar preview, and export."
+      "plansDesc": "Build day-by-day plans ready for MyBible."
     },
     "workerCheck": {
       "title": "Local infrastructure diagnostics (Milestone 0)",
@@ -165,6 +183,19 @@
     },
     "noRegistriesFound": "No module lists (*.registry.json) were found in your Dropbox yet.",
     "createRegistry": "New list",
+    "importFromList": {
+      "button": "Import from another list",
+      "title": "Import from another list",
+      "targetBanner": "Target: {{name}} ({{fileName}})",
+      "sourceLabel": "Source list",
+      "selectSourcePlaceholder": "Choose a list…",
+      "loadingSource": "Loading modules…",
+      "emptySource": "This list has no modules.",
+      "alreadyInActive": "Already added",
+      "confirmImport": "Import ({{count}})",
+      "importedToast_one": "Imported 1 module to \"{{name}}\"",
+      "importedToast_other": "Imported {{count}} modules to \"{{name}}\""
+    },
     "createRegistryTitle": "Create new module list",
     "createPathLabel": "Target folder in Dropbox",
     "createFileNameLabel": "File name",
@@ -296,7 +327,8 @@
       "entryDescription": "Visible name / description in MyBible",
       "updateNotes": "Update note",
       "confirm": "Upload & register",
-      "publishing": "Publishing to Dropbox…"
+      "publishing": "Publishing…",
+      "otherRegistryNotice": "Active list: {{activeName}} · Publishing only to {{targetName}}"
     },
     "allClear": "All clear: this module complies with the official MyBible specification.",
     "samplePreview": "Content preview",

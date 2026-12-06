@@ -796,6 +796,11 @@ export function InspectorPage() {
         onOpenChange={setPublishModalOpen}
         registries={registryFiles}
         defaultRegistryPath={activeRegistry?.path ?? null}
+        activeRegistryName={
+          activeRegistry
+            ? activeRegistry.data.description || activeRegistry.data.file_name
+            : null
+        }
         defaultDescription={summary?.info.description || summary?.fileName || ''}
         isPublishing={isPublishing}
         onConfirm={handlePublishToChosenRegistry}

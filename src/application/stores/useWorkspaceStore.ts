@@ -22,13 +22,20 @@ type SetActiveRegistryInput =
 interface WorkspaceState {
   activeRegistry: ActiveRegistryState | null;
   pendingInspector: PendingInspectorPayload | null;
+  registrySwitcherOpen: boolean;
+  createRegistryOpen: boolean;
+  listSettingsOpen: boolean;
   setActiveRegistry: (registry: SetActiveRegistryInput) => void;
+  closeActiveRegistry: () => void;
   updateActiveRegistryData: (
     updater: (prev: ExtraModuleRegistry) => ExtraModuleRegistry,
   ) => void;
   upsertModuleInActiveRegistry: (entry: RegistryModuleEntry) => void;
   markRegistrySaved: (rev: string, savedVersion: number) => void;
   setPendingInspector: (payload: PendingInspectorPayload | null) => void;
+  setRegistrySwitcherOpen: (open: boolean) => void;
+  setCreateRegistryOpen: (open: boolean) => void;
+  setListSettingsOpen: (open: boolean) => void;
 }
 
 const ACTIVE_PATH_STORAGE_KEY = 'mybible_studio_active_registry_path';
@@ -41,6 +48,9 @@ export function getLastRegistryPath(): string | null {
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   activeRegistry: null,
   pendingInspector: null,
+  registrySwitcherOpen: false,
+  createRegistryOpen: false,
+  listSettingsOpen: false,
 
   setActiveRegistry: (registry) => {
     if (typeof window !== 'undefined' && registry) {
@@ -52,6 +62,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
         : null,
     });
   },
+
+  closeActiveRegistry: () => set({ activeRegistry: null }),
 
   updateActiveRegistryData: (updater) =>
     set((state) => {
@@ -105,4 +117,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
 
   setPendingInspector: (payload) => set({ pendingInspector: payload }),
+  setRegistrySwitcherOpen: (open) => set({ registrySwitcherOpen: open }),
+  setCreateRegistryOpen: (open) => set({ createRegistryOpen: open }),
+  setListSettingsOpen: (open) => set({ listSettingsOpen: open }),
 }));

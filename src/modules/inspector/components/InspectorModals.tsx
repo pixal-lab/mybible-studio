@@ -1,4 +1,4 @@
-import { Check, CloudUpload, Folder, Loader2, Search } from 'lucide-react';
+import { Check, CloudUpload, Folder, Info, Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,6 +18,7 @@ export function PublishToRegistryModal({
   onOpenChange,
   registries,
   defaultRegistryPath,
+  activeRegistryName,
   defaultDescription,
   isPublishing,
   onConfirm,
@@ -26,6 +27,7 @@ export function PublishToRegistryModal({
   onOpenChange: (open: boolean) => void;
   registries: CloudFileEntry[];
   defaultRegistryPath: string | null;
+  activeRegistryName?: string | null;
   defaultDescription: string;
   isPublishing: boolean;
   onConfirm: (params: {
@@ -99,6 +101,7 @@ export function PublishToRegistryModal({
             >
               {registries.map((reg) => {
                 const isSelected = reg.pathDisplay === selectedPath;
+                const isWorkspaceActive = reg.pathDisplay === defaultRegistryPath;
                 const folder = getRegistryParentFolder(reg.pathDisplay);
                 return (
                   <li key={reg.pathLower}>
@@ -124,12 +127,20 @@ export function PublishToRegistryModal({
                           <span>{folder || t('registry.rootFolder')}</span>
                         </p>
                       </div>
-                      {isSelected && (
-                        <Badge tone="accent">
-                          <Check className="size-3" strokeWidth={2.25} aria-hidden="true" />
-                          <span>{t('registry.activeLabel')}</span>
-                        </Badge>
-                      )}
+                      <div className="flex shrink-0 items-center gap-2">
+                        {isWorkspaceActive && (
+                          <Badge tone="accent">
+                            <span>{t('registry.activeLabel')}</span>
+                          </Badge>
+                        )}
+                        {isSelected && (
+                          <Check
+                            className="size-4 text-[var(--accent-primary)]"
+                            strokeWidth={2.25}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
                     </button>
                   </li>
                 );
@@ -139,6 +150,25 @@ export function PublishToRegistryModal({
               <p className="font-mono text-xs text-[var(--text-muted)]">
                 {t('inspector.publishModal.targetFolder', { folder: targetFolder })}
               </p>
+            )}
+            {defaultRegistryPath && selectedPath && selectedPath !== defaultRegistryPath && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-[var(--status-info)]/30 bg-[var(--status-info-bg)] px-3 py-2 text-xs text-[var(--status-info)]"
+              >
+                <Info className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>
+                  {t('inspector.publishModal.otherRegistryNotice', {
+                    activeName:
+                      activeRegistryName ||
+                      registries.find((r) => r.pathDisplay === defaultRegistryPath)?.name ||
+                      defaultRegistryPath,
+                    targetName:
+                      registries.find((r) => r.pathDisplay === selectedPath)?.name ||
+                      selectedPath,
+                  })}
+                </span>
+              </div>
             )}
           </div>
 

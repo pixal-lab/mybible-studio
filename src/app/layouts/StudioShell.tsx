@@ -2,15 +2,21 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   BookOpen,
   CalendarRange,
+  Check,
+  ChevronsUpDown,
   Cloud,
   CloudOff,
+  Copy,
+  FileJson2,
   FolderSync,
   LayoutDashboard,
+  Link2,
   Loader2,
   LogOut,
   Menu,
   Moon,
   SearchCheck,
+  Settings2,
   Sun,
   Terminal,
   X,
@@ -18,9 +24,15 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink } from 'react-router-dom';
+import { ActiveRegistryController } from '@/app/components/ActiveRegistryController';
 import { useAppStore } from '@/application/stores/useAppStore';
 import { useSessionStore } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
+import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
+import {
+  useRegistryActions,
+  useStorageErrorMessage,
+} from '@/modules/registry-studio/hooks/useRegistryWorkspace';
 import { ToastStack } from '@/ui/primitives/ToastStack';
 
 interface NavItemConfig {
@@ -29,18 +41,172 @@ interface NavItemConfig {
   icon: typeof LayoutDashboard;
 }
 
-const CORE_NAV_ITEMS: readonly NavItemConfig[] = [
-  { to: '/', labelKey: 'app.nav.dashboard', icon: LayoutDashboard },
+const LIST_ENV_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/registry', labelKey: 'app.nav.registry', icon: FolderSync },
-  { to: '/inspector', labelKey: 'app.nav.inspector', icon: SearchCheck },
-];
-
-const STUDIO_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/plans', labelKey: 'app.nav.readingPlans', icon: CalendarRange },
 ];
 
+const GENERAL_NAV_ITEMS: readonly NavItemConfig[] = [
+  { to: '/', labelKey: 'app.nav.dashboard', icon: LayoutDashboard },
+  { to: '/inspector', labelKey: 'app.nav.inspector', icon: SearchCheck },
+];
+
+function ActiveListSwitcher({ onAction }: { onAction?: () => void }) {
+  const { t } = useTranslation();
+  const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
+  const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
+  const setRegistrySwitcherOpen = useWorkspaceStore((s) => s.setRegistrySwitcherOpen);
+  const setListSettingsOpen = useWorkspaceStore((s) => s.setListSettingsOpen);
+  const pushToast = useToastStore((s) => s.push);
+  const formatError = useStorageErrorMessage();
+  const { generateSelfUrl, saveRegistryToDropbox } = useRegistryActions();
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [isGeneratingUrl, setIsGeneratingUrl] = useState(false);
+
+  const handleCopyUrl = async () => {
+    if (!activeRegistry?.data.url) return;
+    await navigator.clipboard.writeText(activeRegistry.data.url);
+    setCopiedUrl(true);
+    pushToast({ tone: 'success', title: t('registry.copiedUrl') });
+    window.setTimeout(() => setCopiedUrl(false), 1800);
+  };
+
+  const handleGenerateUrl = async () => {
+    setIsGeneratingUrl(true);
+    try {
+      await generateSelfUrl();
+      await saveRegistryToDropbox({ silent: true });
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(err),
+      });
+    } finally {
+      setIsGeneratingUrl(false);
+    }
+  };
+
+  if (!isConnected) {
+    return (
+      <div className="rounded-xl border border-dashed border-[var(--border-structural)] px-3 py-2.5 text-xs text-[var(--text-muted)]">
+        <p className="font-semibold text-[var(--text-secondary)]">
+          {t('app.workspace.noActiveList')}
+        </p>
+        <p className="mt-0.5 leading-snug">{t('app.workspace.connectDropboxFirst')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        {t('app.workspace.activeListLabel')}
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          onAction?.();
+          setRegistrySwitcherOpen(true);
+        }}
+        aria-label={t('app.workspace.changeList')}
+        className={[
+          'flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start cursor-pointer',
+          'transition-[background-color,box-shadow,transform] duration-[var(--duration-quick)] active:scale-[0.98]',
+          activeRegistry
+            ? 'bg-[var(--bg-surface)] shadow-[var(--shadow-border)] hover:shadow-[var(--shadow-border-hover)]'
+            : 'border border-dashed border-[var(--accent-primary)]/50 bg-[var(--accent-subtle)]/60 hover:bg-[var(--accent-subtle)]',
+        ].join(' ')}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={[
+              'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
+              activeRegistry
+                ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
+                : 'bg-[var(--bg-surface)] text-[var(--accent-primary)]',
+            ].join(' ')}
+          >
+            <FileJson2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+              {activeRegistry
+                ? activeRegistry.data.description || activeRegistry.data.file_name
+                : t('app.workspace.noActiveList')}
+            </p>
+            <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+              {activeRegistry
+                ? activeRegistry.data.file_name
+                : t('app.workspace.selectListPrompt')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {activeRegistry?.isDirty && (
+            <span
+              title={t('app.workspace.pendingChangesShort')}
+              className="size-2 rounded-full bg-[var(--status-warning)]"
+            />
+          )}
+          <ChevronsUpDown
+            className="size-4 text-[var(--text-muted)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        </div>
+      </button>
+
+      {activeRegistry && (
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isGeneratingUrl}
+            onClick={() =>
+              void (activeRegistry.data.url ? handleCopyUrl() : handleGenerateUrl())
+            }
+            className="flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:scale-[0.98] disabled:opacity-60"
+          >
+            {isGeneratingUrl ? (
+              <Loader2 className="size-3.5 shrink-0 animate-spin" strokeWidth={2} aria-hidden="true" />
+            ) : activeRegistry.data.url ? (
+              copiedUrl ? (
+                <Check className="size-3.5 shrink-0 text-[var(--status-success)]" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Copy className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              )
+            ) : (
+              <Link2 className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span className="truncate">
+              {activeRegistry.data.url
+                ? t('registry.copyForMyBible')
+                : t('registry.activateForMyBible')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onAction?.();
+              setListSettingsOpen(true);
+            }}
+            aria-label={t('registry.advancedSectionTitle')}
+            title={t('registry.advancedSectionTitle')}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:scale-[0.96]"
+          >
+            <Settings2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
+  const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
 
   const linkClasses = ({ isActive }: { isActive: boolean }) =>
     [
@@ -54,28 +220,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label={t('app.name')} className="flex h-full flex-col justify-between gap-6 p-3">
       <div className="space-y-6">
-        <div>
-          <p className="px-3 pb-2 text-xs font-semibold text-[var(--text-muted)]">
-            {t('app.nav.coreSection')}
-          </p>
-          <ul className="space-y-1">
-            {CORE_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
-              <li key={to}>
-                <NavLink to={to} end={to === '/'} onClick={onNavigate} className={linkClasses}>
-                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="truncate">{t(labelKey)}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ActiveListSwitcher onAction={onNavigate} />
 
         <div>
-          <p className="px-3 pb-2 text-xs font-semibold text-[var(--text-muted)]">
-            {t('app.nav.studioSection')}
-          </p>
+          <div className="flex items-center justify-between px-3 pb-2">
+            <p className="text-xs font-semibold text-[var(--text-muted)]">
+              {t('app.nav.listEnvSection')}
+            </p>
+            {!activeRegistry && (
+              <span className="size-1.5 rounded-full bg-[var(--text-muted)]/50" aria-hidden="true" />
+            )}
+          </div>
           <ul className="space-y-1">
-            {STUDIO_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+            {LIST_ENV_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
               <li key={to}>
                 <NavLink to={to} onClick={onNavigate} className={linkClasses}>
                   <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -84,16 +241,27 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               </li>
             ))}
           </ul>
+
+          <div className="mt-1 flex min-h-11 md:min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-[var(--text-muted)] opacity-75">
+            <BookOpen className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span className="truncate">{t('app.nav.devotionsDeferred')}</span>
+          </div>
         </div>
 
         <div>
           <p className="px-3 pb-2 text-xs font-semibold text-[var(--text-muted)]">
-            {t('app.nav.futureSection')}
+            {t('app.nav.generalSection')}
           </p>
-          <div className="flex min-h-11 md:min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-[var(--text-muted)] opacity-75">
-            <BookOpen className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate">{t('app.nav.devotionsDeferred')}</span>
-          </div>
+          <ul className="space-y-1">
+            {GENERAL_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+              <li key={to}>
+                <NavLink to={to} end={to === '/'} onClick={onNavigate} className={linkClasses}>
+                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">{t(labelKey)}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
@@ -119,6 +287,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
   const clearError = useSessionStore((s) => s.clearError);
   const loadAccountProfile = useSessionStore((s) => s.loadAccountProfile);
   const pushToast = useToastStore((s) => s.push);
+  const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
+  const setRegistrySwitcherOpen = useWorkspaceStore((s) => s.setRegistrySwitcherOpen);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -207,6 +377,31 @@ export function StudioShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {isConnected && (
+            <button
+              type="button"
+              onClick={() => setRegistrySwitcherOpen(true)}
+              aria-label={t('app.workspace.changeList')}
+              className="inline-flex md:hidden min-h-10 max-w-32 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:scale-[0.96]"
+            >
+              <FileJson2
+                className="size-3.5 shrink-0 text-[var(--accent-primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="truncate font-mono">
+                {activeRegistry
+                  ? activeRegistry.data.file_name
+                  : t('app.workspace.selectListShort')}
+              </span>
+              <ChevronsUpDown
+                className="size-3 shrink-0 text-[var(--text-muted)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+
           {isConnected ? (
             <div className="inline-flex items-center gap-1 rounded-full bg-[var(--status-success-bg)] ps-3 pe-1 py-1 text-xs font-medium text-[var(--status-success)]">
               <Cloud className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -312,6 +507,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
+      <ActiveRegistryController />
       <ToastStack />
     </div>
   );

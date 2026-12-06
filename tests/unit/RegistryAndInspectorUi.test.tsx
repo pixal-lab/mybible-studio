@@ -88,6 +88,11 @@ describe('Hito 1 UI smoke tests', () => {
 
     fireEvent.click(screen.getByText('planes.registry.json'));
     expect(screen.getByText('Se subirá a la carpeta: /Planes')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Lista activa: main.registry.json · Se publicará solo en planes.registry.json',
+      ),
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Nombre / descripción visible en MyBible'), {
       target: { value: 'Plan Anual Editado' },

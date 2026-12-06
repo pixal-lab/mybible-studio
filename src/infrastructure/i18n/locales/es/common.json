@@ -3,17 +3,35 @@
     "name": "MyBible Studio",
     "tagline": "Organiza tus listas y módulos de MyBible",
     "nav": {
-      "coreSection": "Principal",
-      "studioSection": "Creación",
-      "futureSection": "Más adelante",
+      "listEnvSection": "Entorno de la lista",
+      "generalSection": "Herramientas generales",
+      "futureSection": "Próximamente en la lista",
       "dashboard": "Inicio",
-      "registry": "Listas en Dropbox",
+      "registry": "Módulos de la lista",
       "inspector": "Inspector de módulos",
       "readingPlans": "Planes de lectura",
       "devotionsDeferred": "Devocionales diarios (próximamente)",
       "techSpecs": "Especificaciones técnicas",
       "openMenu": "Abrir menú de navegación",
       "closeMenu": "Cerrar menú de navegación"
+    },
+    "workspace": {
+      "activeListLabel": "Lista activa",
+      "noActiveList": "Sin lista activa",
+      "selectListPrompt": "Seleccionar…",
+      "selectListShort": "Sin lista",
+      "connectDropboxFirst": "Conecta Dropbox para empezar",
+      "changeList": "Cambiar lista",
+      "closeList": "Cerrar lista",
+      "closedListToast": "Lista cerrada",
+      "pendingChangesShort": "Pendiente",
+      "noListCardTitle": "Elige una lista para trabajar",
+      "reopenLast": "Reabrir {{name}}",
+      "seeAllLists": "Ver todas ({{count}})",
+      "activeSummaryTitle": "{{name}}",
+      "activeSummaryModules_one": "1 módulo",
+      "activeSummaryModules_other": "{{count}} módulos",
+      "goToModules": "Abrir lista"
     }
   },
   "topbar": {
@@ -75,16 +93,16 @@
     }
   },
   "home": {
-    "title": "Tu estudio para MyBible",
-    "subtitle": "Organiza listas de módulos en Dropbox, comprueba archivos antes de compartirlos y prepara nuevos recursos compatibles con MyBible.",
+    "title": "MyBible Studio",
+    "subtitle": "Gestiona tus listas en Dropbox, valida módulos y prepara recursos para MyBible.",
     "openAction": "Abrir",
     "cards": {
-      "registryTitle": "Listas en Dropbox",
-      "registryDesc": "Crea y ordena tus listas de descarga para instalar módulos directamente en MyBible.",
+      "registryTitle": "Módulos de la lista",
+      "registryDesc": "Administra módulos, enlaces y archivos de tu lista.",
       "inspectorTitle": "Inspector de módulos",
-      "inspectorDesc": "Abre un archivo .zip o .SQLite3 para verificar si es válido y publicarlo en cualquiera de tus listas.",
+      "inspectorDesc": "Valida archivos .zip o .SQLite3 antes de publicarlos.",
       "plansTitle": "Planes de lectura",
-      "plansDesc": "Crea y ajusta planes día por día con lecturas balanceadas, calendario y exportación lista para MyBible."
+      "plansDesc": "Crea planes día por día listos para MyBible."
     },
     "workerCheck": {
       "title": "Diagnóstico de infraestructura local (Hito 0)",
@@ -165,6 +183,19 @@
     },
     "noRegistriesFound": "Aún no tienes ninguna lista (*.registry.json) en tu Dropbox.",
     "createRegistry": "Nueva lista",
+    "importFromList": {
+      "button": "Importar de otra lista",
+      "title": "Importar desde otra lista",
+      "targetBanner": "Destino: {{name}} ({{fileName}})",
+      "sourceLabel": "Lista origen",
+      "selectSourcePlaceholder": "Elige una lista…",
+      "loadingSource": "Cargando módulos…",
+      "emptySource": "Esta lista no tiene módulos.",
+      "alreadyInActive": "Ya existe",
+      "confirmImport": "Importar ({{count}})",
+      "importedToast_one": "1 módulo importado a \"{{name}}\"",
+      "importedToast_other": "{{count}} módulos importados a \"{{name}}\""
+    },
     "createRegistryTitle": "Crear nueva lista de módulos",
     "createPathLabel": "Carpeta destino en Dropbox",
     "createFileNameLabel": "Nombre del archivo",
@@ -296,7 +327,8 @@
       "entryDescription": "Nombre / descripción visible en MyBible",
       "updateNotes": "Nota de actualización",
       "confirm": "Subir y registrar",
-      "publishing": "Publicando en Dropbox…"
+      "publishing": "Publicando…",
+      "otherRegistryNotice": "Lista activa: {{activeName}} · Se publicará solo en {{targetName}}"
     },
     "allClear": "Todo correcto: este módulo cumple con la especificación oficial de MyBible.",
     "samplePreview": "Vista previa del contenido",

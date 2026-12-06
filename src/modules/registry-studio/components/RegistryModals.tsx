@@ -463,6 +463,7 @@ export function RegistrySwitcherModal({
   activePath,
   onSelect,
   onCreateNew,
+  onCloseActive,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -470,6 +471,7 @@ export function RegistrySwitcherModal({
   activePath: string | null;
   onSelect: (path: string) => void;
   onCreateNew: () => void;
+  onCloseActive?: () => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -557,7 +559,20 @@ export function RegistrySwitcherModal({
           </ul>
         )}
 
-        <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {activePath && onCloseActive ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                onOpenChange(false);
+                onCloseActive();
+              }}
+            >
+              {t('app.workspace.closeList')}
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button
             variant="secondary"
             iconPosition="leading"
