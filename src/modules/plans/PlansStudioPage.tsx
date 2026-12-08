@@ -190,8 +190,7 @@ export function PlansStudioPage() {
       const updated = prev.items.map((item) =>
         item.id === id ? applySmartPlanItemPatch(item, patch, versification) : item,
       );
-      const shouldNormalize =
-        patch.day !== undefined || patch.evening !== undefined;
+      const shouldNormalize = patch.day !== undefined;
       return {
         ...prev,
         items: shouldNormalize ? normalizePlanItemsOrder(updated) : updated,
@@ -206,7 +205,7 @@ export function PlansStudioPage() {
       const newItem: PlanReadingItem = {
         id: createPlanItemId(),
         day: Math.max(1, day),
-        evening: refItem ? refItem.evening : 0,
+        evening: 0,
         item: 1,
         book_number: refItem ? refItem.book_number : 10,
         start_chapter: 1,
@@ -273,7 +272,7 @@ export function PlansStudioPage() {
       const newItem: PlanReadingItem = {
         id: createPlanItemId(),
         day: last.day + 1,
-        evening: last.evening,
+        evening: 0,
         item: 1,
         ...next,
       };
@@ -288,24 +287,27 @@ export function PlansStudioPage() {
     setDoc((prev) => {
       const target = prev.items.find((i) => i.id === id);
       if (!target) return prev;
-      const siblings = prev.items
-        .filter((i) => i.day === target.day && i.evening === target.evening)
-        .sort((a, b) => a.item - b.item);
-      const idx = siblings.findIndex((i) => i.id === id);
-      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (swapIdx < 0 || swapIdx >= siblings.length) return prev;
 
-      const swapped = [...siblings];
-      const itemA = swapped[idx];
-      const itemB = swapped[swapIdx];
+      const siblingIndices: number[] = [];
+      prev.items.forEach((item, index) => {
+        if (item.day === target.day && item.evening === target.evening) {
+          siblingIndices.push(index);
+        }
+      });
+
+      const currentPos = siblingIndices.findIndex((idx) => prev.items[idx]?.id === id);
+      const swapPos = direction === 'up' ? currentPos - 1 : currentPos + 1;
+      if (currentPos < 0 || swapPos < 0 || swapPos >= siblingIndices.length) return prev;
+
+      const idxA = siblingIndices[currentPos]!;
+      const idxB = siblingIndices[swapPos]!;
+      const nextItems = [...prev.items];
+      const itemA = nextItems[idxA];
+      const itemB = nextItems[idxB];
       if (!itemA || !itemB) return prev;
-      swapped[idx] = itemB;
-      swapped[swapIdx] = itemA;
+      nextItems[idxA] = itemB;
+      nextItems[idxB] = itemA;
 
-      const orderMap = new Map(swapped.map((s, i) => [s.id, i + 1]));
-      const nextItems = prev.items.map((item) =>
-        orderMap.has(item.id) ? { ...item, item: orderMap.get(item.id)! } : item,
-      );
       return {
         ...prev,
         items: normalizePlanItemsOrder(nextItems),

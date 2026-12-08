@@ -68,9 +68,6 @@ export function AutoBalanceModal({
   const [totalDays, setTotalDays] = useState(365);
   const [startDate, setStartDate] = useState(() => formatLocalDateYmd(new Date()));
   const [skipSundays, setSkipSundays] = useState(false);
-  const [eveningMode, setEveningMode] = useState<'morning_only' | 'morning_and_evening'>(
-    'morning_only',
-  );
 
   const previewItems = useMemo(
     () =>
@@ -80,10 +77,10 @@ export function AutoBalanceModal({
         totalDays,
         startDate,
         restWeekdays: skipSundays ? [0] : [],
-        eveningMode,
+        eveningMode: 'morning_only',
         profile: versification,
       }),
-    [startBook, endBook, totalDays, startDate, skipSundays, eveningMode, versification],
+    [startBook, endBook, totalDays, startDate, skipSundays, versification],
   );
 
   return (
@@ -182,18 +179,6 @@ export function AutoBalanceModal({
             />
             {t('plans.autoBalance.skipSundays')}
           </label>
-
-          <select
-            value={eveningMode}
-            onChange={(e) =>
-              setEveningMode(e.target.value as 'morning_only' | 'morning_and_evening')
-            }
-            aria-label={t('plans.columns.evening')}
-            className="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
-          >
-            <option value="morning_only">{t('plans.autoBalance.morningOnly')}</option>
-            <option value="morning_and_evening">{t('plans.autoBalance.morningAndEvening')}</option>
-          </select>
         </div>
 
         <p className="text-xs text-[var(--text-muted)]">

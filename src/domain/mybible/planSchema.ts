@@ -270,7 +270,7 @@ export function normalizePlanItemsOrder(items: readonly PlanReadingItem[]): Plan
   const sorted = [...items].sort((a, b) => {
     if (a.day !== b.day) return a.day - b.day;
     if (a.evening !== b.evening) return a.evening - b.evening;
-    return a.item - b.item;
+    return 0;
   });
 
   const counters = new Map<string, number>();

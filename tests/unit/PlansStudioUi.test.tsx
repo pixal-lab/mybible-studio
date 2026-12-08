@@ -74,11 +74,16 @@ describe('PlansStudioPage UI', () => {
     fireEvent.click(psalmsOption);
     expect(bookTriggers[0]).toHaveTextContent('Salmos');
 
-    // Add reading on same day
+    // Table should not show explicit Turno or Orden columns
+    expect(screen.queryByRole('columnheader', { name: /Turno/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Orden/i })).not.toBeInTheDocument();
+
+    // Add reading on same day and verify reorder buttons appear
     const sameDayBtns = screen.getAllByRole('button', { name: /\+ Mismo día/i });
     fireEvent.click(sameDayBtns[0]!);
     expect(screen.getByText(/2 lecturas/i)).toBeInTheDocument();
     expect(screen.getByText(/1 días/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Subir orden/i }).length).toBeGreaterThan(0);
 
     // Metadata QoL helpers
     fireEvent.click(screen.getByRole('tab', { name: /Metadatos/i }));

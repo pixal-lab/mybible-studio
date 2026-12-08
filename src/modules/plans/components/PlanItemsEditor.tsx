@@ -104,6 +104,22 @@ export function PlanItemsEditor({
 
   const hasMoreDays = groupedDays.length > visibleDaysLimit;
 
+  const dayPositionMap = useMemo(() => {
+    const byDay = new Map<number, PlanReadingItem[]>();
+    for (const item of items) {
+      const list = byDay.get(item.day);
+      if (list) list.push(item);
+      else byDay.set(item.day, [item]);
+    }
+    const map = new Map<string, { index: number; total: number }>();
+    for (const dayItems of byDay.values()) {
+      dayItems.forEach((item, index) => {
+        map.set(item.id, { index, total: dayItems.length });
+      });
+    }
+    return map;
+  }, [items]);
+
   const parseOptionalInt = (raw: string): number | null => {
     const trimmed = raw.trim();
     if (!trimmed) return null;
@@ -206,8 +222,6 @@ export function PlanItemsEditor({
               <thead>
                 <tr className="border-b border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
                   <th className="px-3 py-2.5 font-semibold">{t('plans.columns.day')}</th>
-                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.evening')}</th>
-                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.order')}</th>
                   <th className="px-3 py-2.5 font-semibold">{t('plans.columns.book')}</th>
                   <th className="px-2 py-2.5 font-semibold">{t('plans.columns.startChapter')}</th>
                   <th className="px-2 py-2.5 font-semibold">{t('plans.columns.startVerse')}</th>
@@ -254,46 +268,6 @@ export function PlanItemsEditor({
                           }
                           className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
                         />
-                      </td>
-                      <td className="px-3 py-2">
-                        <select
-                          value={row.evening}
-                          aria-label={t('plans.columns.evening')}
-                          onChange={(e) =>
-                            onUpdateItem(row.id, {
-                              evening: Number(e.target.value) === 1 ? 1 : 0,
-                            })
-                          }
-                          className="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs"
-                        >
-                          <option value={0}>{t('plans.evening.morning')}</option>
-                          <option value={1}>{t('plans.evening.evening')}</option>
-                        </select>
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="inline-flex items-center gap-1">
-                          <span className="w-5 text-center font-mono tabular-nums text-[var(--text-secondary)]">
-                            {row.item}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onMoveItem(row.id, 'up')}
-                            title={t('plans.actions.moveUp')}
-                            aria-label={t('plans.actions.moveUp')}
-                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          >
-                            <ArrowUp className="size-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onMoveItem(row.id, 'down')}
-                            title={t('plans.actions.moveDown')}
-                            aria-label={t('plans.actions.moveDown')}
-                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          >
-                            <ArrowDown className="size-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
                       </td>
                       <td className="px-3 py-2">
                         <div className="w-44">
@@ -389,14 +363,43 @@ export function PlanItemsEditor({
                         )}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onDeleteItem(row.id)}
-                          aria-label={t('common.delete')}
-                          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-[var(--status-danger)]"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-0.5">
+                          {(dayPositionMap.get(row.id)?.total ?? 1) > 1 ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onMoveItem(row.id, 'up')}
+                                disabled={(dayPositionMap.get(row.id)?.index ?? 0) === 0}
+                                title={t('plans.actions.moveUp')}
+                                aria-label={t('plans.actions.moveUp')}
+                                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                              >
+                                <ArrowUp className="size-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onMoveItem(row.id, 'down')}
+                                disabled={
+                                  (dayPositionMap.get(row.id)?.index ?? 0) >=
+                                  (dayPositionMap.get(row.id)?.total ?? 1) - 1
+                                }
+                                title={t('plans.actions.moveDown')}
+                                aria-label={t('plans.actions.moveDown')}
+                                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                              >
+                                <ArrowDown className="size-3.5" aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => onDeleteItem(row.id)}
+                            aria-label={t('common.delete')}
+                            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-[var(--status-danger)]"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -433,7 +436,7 @@ export function PlanItemsEditor({
                 </div>
 
                 <div className="space-y-3">
-                  {dayItems.map((row) => {
+                  {dayItems.map((row, rowIdx) => {
                     const rowErrors = validatePlanItem(row, versification).filter(
                       (i) => i.severity === 'error',
                     );
@@ -454,52 +457,56 @@ export function PlanItemsEditor({
                             />
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => onDeleteItem(row.id)}
-                            aria-label={t('common.delete')}
-                            className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--status-danger)]"
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {dayItems.length > 1 ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onMoveItem(row.id, 'up')}
+                                  disabled={rowIdx === 0}
+                                  aria-label={t('plans.actions.moveUp')}
+                                  className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                                >
+                                  <ArrowUp className="size-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onMoveItem(row.id, 'down')}
+                                  disabled={rowIdx === dayItems.length - 1}
+                                  aria-label={t('plans.actions.moveDown')}
+                                  className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                                >
+                                  <ArrowDown className="size-4" aria-hidden="true" />
+                                </button>
+                              </>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => onDeleteItem(row.id)}
+                              aria-label={t('common.delete')}
+                              className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
-                              {t('plans.columns.day')}
-                            </label>
-                            <input
-                              type="number"
-                              min={1}
-                              value={row.day}
-                              aria-label={t('plans.columns.day')}
-                              onChange={(e) =>
-                                onUpdateItem(row.id, {
-                                  day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                                })
-                              }
-                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base tabular-nums"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
-                              {t('plans.columns.evening')}
-                            </label>
-                            <select
-                              value={row.evening}
-                              aria-label={t('plans.columns.evening')}
-                              onChange={(e) =>
-                                onUpdateItem(row.id, {
-                                  evening: Number(e.target.value) === 1 ? 1 : 0,
-                                })
-                              }
-                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base"
-                            >
-                              <option value={0}>{t('plans.evening.morning')}</option>
-                              <option value={1}>{t('plans.evening.evening')}</option>
-                            </select>
-                          </div>
+                        <div>
+                          <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                            {t('plans.columns.day')}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={row.day}
+                            aria-label={t('plans.columns.day')}
+                            onChange={(e) =>
+                              onUpdateItem(row.id, {
+                                day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                              })
+                            }
+                            className="w-24 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base tabular-nums"
+                          />
                         </div>
 
                         <div className="grid grid-cols-4 gap-2">
