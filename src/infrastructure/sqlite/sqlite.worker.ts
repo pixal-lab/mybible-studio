@@ -5,6 +5,12 @@ import {
   inspectSqliteWithInstance,
   type SqliteInspectionRaw,
 } from '@/infrastructure/sqlite/sqliteInspectorCore';
+import {
+  compilePlanSqliteWithInstance,
+  readPlanSqliteWithInstance,
+  type CompilePlanSqliteInput,
+  type RawPlanSqliteData,
+} from '@/infrastructure/sqlite/planSqliteCore';
 
 export type { SqliteInspectionRaw };
 
@@ -62,6 +68,16 @@ const sqliteWorkerApi = {
   async inspectDatabase(bytes: Uint8Array): Promise<SqliteInspectionRaw> {
     const SQL = await getSqlInstance();
     return inspectSqliteWithInstance(SQL, bytes);
+  },
+
+  async readPlanDatabase(bytes: Uint8Array): Promise<RawPlanSqliteData> {
+    const SQL = await getSqlInstance();
+    return readPlanSqliteWithInstance(SQL, bytes);
+  },
+
+  async compilePlanDatabase(input: CompilePlanSqliteInput): Promise<Uint8Array> {
+    const SQL = await getSqlInstance();
+    return compilePlanSqliteWithInstance(SQL, input);
   },
 };
 

@@ -60,6 +60,27 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
       .analyze();
     expect(axeResults.violations).toEqual([]);
 
+    // Navigate to Reading Plans Studio (/plans)
+    await page.goto('/#/plans');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const hasOverflowPlans = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowPlans).toBe(false);
+
+    // Switch through tabs (Meta & Calendar)
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(3);
+    await tabs.nth(1).click();
+    await tabs.nth(2).click();
+    await tabs.nth(0).click();
+
+    const axePlans = await new AxeBuilder({ page })
+      .disableRules(['color-contrast'])
+      .analyze();
+    expect(axePlans.violations).toEqual([]);
+
     expect(consoleErrors).toEqual([]);
   });
 });

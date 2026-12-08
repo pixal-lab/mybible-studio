@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Archive,
+  CalendarRange,
   CheckCircle2,
   Cloud,
   CloudUpload,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { inspectModuleBytes } from '@/application/services/moduleInspectorService';
 import { dropboxClient, useSessionStore } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
@@ -72,6 +74,7 @@ function IssueIcon({ severity }: { severity: ValidationIssue['severity'] }) {
 
 export function InspectorPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -80,6 +83,7 @@ export function InspectorPage() {
   const setActiveRegistry = useWorkspaceStore((s) => s.setActiveRegistry);
   const pendingInspector = useWorkspaceStore((s) => s.pendingInspector);
   const setPendingInspector = useWorkspaceStore((s) => s.setPendingInspector);
+  const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -471,6 +475,24 @@ export function InspectorPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {summary.moduleType === 'plan' && sourceFile && (
+                  <Button
+                    variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => {
+                      setPendingPlan({
+                        fileName: sourceFile.fileName,
+                        bytes: sourceFile.bytes,
+                        dropboxPath: sourceFile.dropboxPath,
+                      });
+                      navigate('/plans');
+                    }}
+                  >
+                    <CalendarRange className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInPlanEditor')}</span>
+                  </Button>
+                )}
+
                 {summary.moduleType !== 'bundle' && (
                   <Button
                     variant="secondary"

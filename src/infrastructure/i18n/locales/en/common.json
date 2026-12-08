@@ -310,6 +310,7 @@
       "warnings": "Suggestions"
     },
     "actions": {
+      "openInPlanEditor": "Open in Plan Editor",
       "packageZip": "Download .zip",
       "publishToRegistry": "Register in a list",
       "uploadToDropbox": "Upload .zip to registry folder",
@@ -381,6 +382,183 @@
     "authComplete": {
       "title": "Completing Dropbox authentication",
       "description": "Processing OAuth2 PKCE callback payload."
+    }
+  },
+  "plans": {
+    "title": "Reading Plans Studio (.plan)",
+    "loadedToast": "Reading plan loaded into editor",
+    "tabs": {
+      "ariaLabel": "Reading plan editor sections",
+      "items": "Readings",
+      "meta": "Metadata (info)",
+      "calendar": "Calendar & Print"
+    },
+    "stats": {
+      "days": "days",
+      "readings": "readings",
+      "verses": "verses"
+    },
+    "actions": {
+      "fileMenu": "File",
+      "assistantMenu": "Assistant",
+      "newPlan": "New plan",
+      "openLocal": "Open from device",
+      "openDropbox": "Open from Dropbox",
+      "exportJson": "Export backup (.json)",
+      "downloadZip": "Download plan (.plan.zip)",
+      "downloadedZip": "Downloaded .plan.zip package",
+      "publishOneClick": "Publish to List",
+      "addReading": "Add reading",
+      "addSameDay": "+ Same day",
+      "nextReading": "Next reading",
+      "autoBalance": "Auto-balance",
+      "magicImage": "Read from image (OCR)",
+      "importTextOrJson": "Import text / JSON",
+      "moveUp": "Move up",
+      "moveDown": "Move down"
+    },
+    "editor": {
+      "filterPlaceholder": "Filter by day or book…",
+      "emptyState": "No readings yet in this plan. Add a row or use the auto-balancer.",
+      "loadMoreDays": "Show more days ({{shown}} of {{total}})",
+      "endOfBibleReached": "Reached the end of Revelation."
+    },
+    "columns": {
+      "day": "Day",
+      "evening": "Session",
+      "order": "Order",
+      "book": "Book",
+      "startChapter": "Start ch.",
+      "startVerse": "Start v.",
+      "endChapter": "End ch.",
+      "endVerse": "End v.",
+      "startChapterShort": "S.Ch",
+      "startVerseShort": "S.V",
+      "endChapterShort": "E.Ch",
+      "endVerseShort": "E.V",
+      "verses": "Status",
+      "actions": "Actions"
+    },
+    "evening": {
+      "morning": "Morning (0)",
+      "evening": "Evening (1)",
+      "morningShort": "AM",
+      "eveningShort": "PM"
+    },
+    "books": {
+      "ot": "Old Testament",
+      "nt": "New Testament",
+      "dc": "Deuterocanonical / Apocrypha",
+      "searchPlaceholder": "Search book…",
+      "noResults": "No matching books"
+    },
+    "meta": {
+      "abbreviation": "Module abbreviation (filename)",
+      "abbreviationPlaceholder": "e.g. 26-12-IBBLR",
+      "suggestAbbr": "Suggest from title",
+      "packagePreview": "Output package",
+      "versification": "Versification profile",
+      "versificationHint": "Validates chapters and verse counts against the chosen profile.",
+      "description": "Primary description (description)",
+      "descriptionPlaceholder": "Annual Bible reading plan…",
+      "descriptionEs": "Spanish description (description_es)",
+      "descriptionEn": "English description (description_en)",
+      "origin": "Origin / Author (origin)",
+      "russianNumbering": "Russian numbering (russian_numbering = true)",
+      "detailedInfo": "Detailed info (detailed_info, partial HTML)",
+      "historyOfChanges": "History of changes (history_of_changes)",
+      "addTodayEntry": "Add today's date",
+      "preservedKeysTitle": "{{count}} additional 'info' key(s) preserved on compile:"
+    },
+    "calendar": {
+      "startDate": "Start date",
+      "print": "Print / PDF",
+      "dayLabel": "Day {{day}}",
+      "restDay": "Rest day / no reading"
+    },
+    "autoBalance": {
+      "title": "Verse-balanced plan generator",
+      "description": "Distributes chapters evenly based on real verse counts.",
+      "startBook": "Start book",
+      "endBook": "End book",
+      "totalDays": "Total days",
+      "skipSundays": "Skip Sundays",
+      "morningOnly": "Morning only (0)",
+      "morningAndEvening": "Morning & Evening (0 & 1)",
+      "previewSummary": "{{count}} balanced readings will be generated.",
+      "apply": "Generate {{count}} readings",
+      "appliedToast": "Generated {{count}} readings"
+    },
+    "import": {
+      "title": "Import plan from Text or JSON",
+      "description": "Paste a day-by-day reading list or exported project JSON.",
+      "textTab": "Structured text",
+      "jsonTab": "Project JSON",
+      "modeReplace": "Replace current readings",
+      "modeAppend": "Append to end",
+      "parsedCount": "{{count}} reading(s) parsed",
+      "warnings": "warning(s)",
+      "apply": "Import ({{count}})",
+      "appliedToast": "Imported {{count}} readings"
+    },
+    "magicImage": {
+      "title": "Read plan from image (Magic Tool)",
+      "description": "Upload or paste an image of a monthly or devotional reading plan and we will extract the days and passages automatically.",
+      "dropHint": "Drag an image here, paste with Ctrl+V, or choose one from your device",
+      "selectImage": "Choose image",
+      "readingProgress": "Reading image… {{progress}}%",
+      "ocrFailed": "Could not process the image.",
+      "previewAlt": "Uploaded image preview",
+      "detectedTextLabel": "Detected text (editable if needed)",
+      "parsedPreviewTitle": "Parsed readings",
+      "noReadingsYet": "Upload an image or type lines like 'Monday 1 - 1 Peter 2:18-25'.",
+      "applyTitle": "Use title '{{title}}'"
+    },
+    "dropboxPicker": {
+      "title": "Open plan from Dropbox",
+      "description": "Select a .plan.zip or .plan.SQLite3 file from the registry folder.",
+      "empty": "No .plan.zip or .plan.SQLite3 files found in this folder."
+    },
+    "publish": {
+      "title": "Publish Plan to Dropbox (1-Click)",
+      "descriptionWithRegistry": "Compiles .plan.SQLite3, packages .plan.zip, uploads to Dropbox, and updates '{{name}}'.",
+      "noRegistry": "An active registry (.registry.json) is required to publish.",
+      "updateInfoLabel": "Update note (update_info)",
+      "updateInfoPlaceholder": "e.g. Fixed readings and initial release",
+      "start": "Start publishing",
+      "running": "Publishing…",
+      "validationFailed": "The plan has validation errors. Fix them before publishing.",
+      "successTitle": "Plan published to Dropbox",
+      "completedMessage": "The .plan.zip package was uploaded and the registry was updated.",
+      "steps": {
+        "validate": "Validate schema & versification",
+        "sqlite": "Compile .plan.SQLite3 (with index)",
+        "zip": "Package .plan.zip (UTF-8 DEFLATE)",
+        "upload": "Upload to Dropbox & get direct link",
+        "registry": "Update entry in .registry.json (rev)"
+      }
+    },
+    "validation": {
+      "validBadge": "Valid",
+      "errorCountBadge": "{{count}} error(s)",
+      "invalidAbbreviation": "Abbreviation is required and cannot contain \\ / : * ? \" < > |",
+      "missingDescription": "Missing 'description' in metadata.",
+      "emptyItems": "The plan must contain at least one reading.",
+      "duplicateSlot": "Duplicate slot (day {{day}}, session {{evening}}, item {{item}}).",
+      "invalidDay": "Invalid day ({{day}}).",
+      "invalidEvening": "Session must be 0 (Morning) or 1 (Evening).",
+      "invalidItemOrder": "Item order must be >= 1.",
+      "invalidBook": "Unknown book (#{{bookNumber}}).",
+      "deuterocanonicalInfo": "Deuterocanonical book (#{{bookNumber}}): flexible validation.",
+      "invalidStartChapter": "Invalid start chapter.",
+      "invalidEndChapter": "End chapter must be >= start chapter.",
+      "startChapterOutOfRange": "Start ch. {{chapter}} exceeds {{max}}.",
+      "endChapterOutOfRange": "End ch. {{chapter}} exceeds {{max}}.",
+      "invalidStartVerse": "Invalid start verse.",
+      "startVerseOutOfRange": "Verse {{verse}} exceeds {{max}} in ch. {{chapter}}.",
+      "invalidEndVerse": "Invalid end verse.",
+      "endVerseOutOfRange": "Verse {{verse}} exceeds {{max}} in ch. {{chapter}}.",
+      "verseOrderError": "End verse is less than start verse."
     }
   }
 }

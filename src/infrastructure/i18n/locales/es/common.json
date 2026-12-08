@@ -310,6 +310,7 @@
       "warnings": "Sugerencias"
     },
     "actions": {
+      "openInPlanEditor": "Abrir en Editor de Planes",
       "packageZip": "Descargar .zip",
       "publishToRegistry": "Registrar en una lista",
       "uploadToDropbox": "Subir .zip a carpeta del registro",
@@ -381,6 +382,183 @@
     "authComplete": {
       "title": "Finalizando autenticación de Dropbox",
       "description": "Procesando respuesta OAuth2 PKCE desde la redirección."
+    }
+  },
+  "plans": {
+    "title": "Estudio de Planes de Lectura (.plan)",
+    "loadedToast": "Plan cargado en el editor",
+    "tabs": {
+      "ariaLabel": "Secciones del editor de planes",
+      "items": "Lecturas",
+      "meta": "Metadatos (info)",
+      "calendar": "Calendario e impresión"
+    },
+    "stats": {
+      "days": "días",
+      "readings": "lecturas",
+      "verses": "versículos"
+    },
+    "actions": {
+      "fileMenu": "Archivo",
+      "assistantMenu": "Asistente",
+      "newPlan": "Nuevo plan",
+      "openLocal": "Abrir desde mi equipo",
+      "openDropbox": "Abrir desde Dropbox",
+      "exportJson": "Exportar respaldo (.json)",
+      "downloadZip": "Descargar plan (.plan.zip)",
+      "downloadedZip": "Paquete .plan.zip descargado",
+      "publishOneClick": "Publicar en Lista",
+      "addReading": "Añadir lectura",
+      "addSameDay": "+ Mismo día",
+      "nextReading": "Siguiente lectura",
+      "autoBalance": "Auto-balancear",
+      "magicImage": "Leer desde imagen (OCR)",
+      "importTextOrJson": "Importar texto / JSON",
+      "moveUp": "Subir orden",
+      "moveDown": "Bajar orden"
+    },
+    "editor": {
+      "filterPlaceholder": "Filtrar por día o libro…",
+      "emptyState": "Aún no hay lecturas en este plan. Añade una fila o usa el auto-balanceador.",
+      "loadMoreDays": "Mostrar más días ({{shown}} de {{total}})",
+      "endOfBibleReached": "Ya llegaste al final de Apocalipsis."
+    },
+    "columns": {
+      "day": "Día",
+      "evening": "Turno",
+      "order": "Orden",
+      "book": "Libro",
+      "startChapter": "Cap. ini",
+      "startVerse": "Ver. ini",
+      "endChapter": "Cap. fin",
+      "endVerse": "Ver. fin",
+      "startChapterShort": "C.Ini",
+      "startVerseShort": "V.Ini",
+      "endChapterShort": "C.Fin",
+      "endVerseShort": "V.Fin",
+      "verses": "Estado",
+      "actions": "Acciones"
+    },
+    "evening": {
+      "morning": "Mañana (0)",
+      "evening": "Tarde (1)",
+      "morningShort": "AM",
+      "eveningShort": "PM"
+    },
+    "books": {
+      "ot": "Antiguo Testamento",
+      "nt": "Nuevo Testamento",
+      "dc": "Deuterocanónicos / Apócrifos",
+      "searchPlaceholder": "Buscar libro…",
+      "noResults": "Sin coincidencias"
+    },
+    "meta": {
+      "abbreviation": "Abreviatura del módulo (nombre de archivo)",
+      "abbreviationPlaceholder": "ej. 26-12-IBBLR",
+      "suggestAbbr": "Sugerir desde título",
+      "packagePreview": "Archivo generado",
+      "versification": "Perfil de versificación",
+      "versificationHint": "Valida capítulos y versículos reales según el perfil elegido.",
+      "description": "Descripción principal (description)",
+      "descriptionPlaceholder": "Plan de lectura bíblica anual…",
+      "descriptionEs": "Descripción en español (description_es)",
+      "descriptionEn": "Descripción en inglés (description_en)",
+      "origin": "Origen / Autor (origin)",
+      "russianNumbering": "Numeración rusa (russian_numbering = true)",
+      "detailedInfo": "Información detallada (detailed_info, HTML parcial)",
+      "historyOfChanges": "Historial de cambios (history_of_changes)",
+      "addTodayEntry": "Añadir fecha de hoy",
+      "preservedKeysTitle": "{{count}} clave(s) adicional(es) de 'info' preservada(s) al compilar:"
+    },
+    "calendar": {
+      "startDate": "Fecha de inicio",
+      "print": "Imprimir / PDF",
+      "dayLabel": "Día {{day}}",
+      "restDay": "Día libre / sin lectura"
+    },
+    "autoBalance": {
+      "title": "Generador auto-balanceado por versículos",
+      "description": "Distribuye los capítulos de forma equitativa según la cantidad real de versículos.",
+      "startBook": "Libro inicial",
+      "endBook": "Libro final",
+      "totalDays": "Total de días",
+      "skipSundays": "Descansar los domingos",
+      "morningOnly": "Solo Mañana (0)",
+      "morningAndEvening": "Mañana y Tarde (0 y 1)",
+      "previewSummary": "Se generarán {{count}} lecturas equilibradas.",
+      "apply": "Generar {{count}} lecturas",
+      "appliedToast": "Se generaron {{count}} lecturas"
+    },
+    "import": {
+      "title": "Importar plan desde Texto o JSON",
+      "description": "Pega un listado de lecturas por día o un JSON exportado.",
+      "textTab": "Texto estructurado",
+      "jsonTab": "JSON de proyecto",
+      "modeReplace": "Reemplazar lecturas actuales",
+      "modeAppend": "Añadir al final",
+      "parsedCount": "{{count}} lectura(s) detectada(s)",
+      "warnings": "advertencia(s)",
+      "apply": "Importar ({{count}})",
+      "appliedToast": "Se importaron {{count}} lecturas"
+    },
+    "magicImage": {
+      "title": "Leer plan desde imagen (Herramienta Mágica)",
+      "description": "Sube o pega una imagen de un plan mensual o devocional y la app extraerá automáticamente los días y pasajes.",
+      "dropHint": "Arrastra una imagen aquí, pégala con Ctrl+V o selecciónala desde tu equipo",
+      "selectImage": "Seleccionar imagen",
+      "readingProgress": "Leyendo imagen… {{progress}}%",
+      "ocrFailed": "No se pudo procesar la imagen.",
+      "previewAlt": "Vista previa de la imagen subida",
+      "detectedTextLabel": "Texto detectado (puedes corregirlo si hace falta)",
+      "parsedPreviewTitle": "Lecturas detectadas",
+      "noReadingsYet": "Sube una imagen o escribe líneas como 'Martes 1 - 1 Pedro 2:18-25'.",
+      "applyTitle": "Usar título '{{title}}'"
+    },
+    "dropboxPicker": {
+      "title": "Abrir plan desde Dropbox",
+      "description": "Selecciona un archivo .plan.zip o .plan.SQLite3 de la carpeta del registro.",
+      "empty": "No se encontraron archivos .plan.zip ni .plan.SQLite3 en la carpeta."
+    },
+    "publish": {
+      "title": "Publicar Plan en Dropbox (1-Clic)",
+      "descriptionWithRegistry": "Compilará el .plan.SQLite3, lo empaquetará en .plan.zip, lo subirá a Dropbox y actualizará '{{name}}'.",
+      "noRegistry": "Debes tener una lista (.registry.json) activa para publicar.",
+      "updateInfoLabel": "Nota de actualización (update_info)",
+      "updateInfoPlaceholder": "ej. Corrección de lecturas y publicación inicial",
+      "start": "Iniciar publicación",
+      "running": "Publicando…",
+      "validationFailed": "El plan tiene errores de validación. Corrígelos antes de publicar.",
+      "successTitle": "Plan publicado en Dropbox",
+      "completedMessage": "El paquete .plan.zip se subió y la lista se actualizó correctamente.",
+      "steps": {
+        "validate": "Validar esquema y versificación",
+        "sqlite": "Compilar .plan.SQLite3 (con índice)",
+        "zip": "Empaquetar .plan.zip (UTF-8 DEFLATE)",
+        "upload": "Subir a Dropbox y obtener enlace directo",
+        "registry": "Actualizar entrada en .registry.json (rev)"
+      }
+    },
+    "validation": {
+      "validBadge": "Válido",
+      "errorCountBadge": "{{count}} error(es)",
+      "invalidAbbreviation": "La abreviatura es obligatoria y no puede contener \\ / : * ? \" < > |",
+      "missingDescription": "Falta 'description' en los metadatos.",
+      "emptyItems": "El plan debe tener al menos una lectura.",
+      "duplicateSlot": "Slot duplicado (día {{day}}, turno {{evening}}, orden {{item}}).",
+      "invalidDay": "Día inválido ({{day}}).",
+      "invalidEvening": "El turno debe ser 0 (Mañana) o 1 (Tarde).",
+      "invalidItemOrder": "El orden debe ser >= 1.",
+      "invalidBook": "Libro desconocido (#{{bookNumber}}).",
+      "deuterocanonicalInfo": "Libro deuterocanónico (#{{bookNumber}}): validación flexible.",
+      "invalidStartChapter": "Capítulo inicial inválido.",
+      "invalidEndChapter": "El capítulo final debe ser >= capítulo inicial.",
+      "startChapterOutOfRange": "Cap. inicial {{chapter}} excede {{max}}.",
+      "endChapterOutOfRange": "Cap. final {{chapter}} excede {{max}}.",
+      "invalidStartVerse": "Versículo inicial inválido.",
+      "startVerseOutOfRange": "Ver. {{verse}} excede {{max}} en cap. {{chapter}}.",
+      "invalidEndVerse": "Versículo final inválido.",
+      "endVerseOutOfRange": "Ver. {{verse}} excede {{max}} en cap. {{chapter}}.",
+      "verseOrderError": "El versículo final es menor que el inicial."
     }
   }
 }

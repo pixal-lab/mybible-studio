@@ -324,7 +324,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header
-        className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 md:px-5"
+        className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 md:px-5"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -493,7 +493,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className="flex flex-1 min-h-0">
-        <aside className="hidden md:block w-60 shrink-0 border-e border-[var(--border-structural)] bg-[var(--bg-sidebar)]">
+        <aside className="no-print hidden md:block w-60 shrink-0 border-e border-[var(--border-structural)] bg-[var(--bg-sidebar)]">
           <div className="sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto">
             <SidebarContent />
           </div>

@@ -1,0 +1,609 @@
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  FileSpreadsheet,
+  ImagePlus,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  getBookName,
+} from '@/domain/mybible/bibleCatalog';
+import {
+  formatReadingReference,
+} from '@/domain/mybible/planCalculators';
+import {
+  validatePlanItem,
+  type PlanReadingItem,
+} from '@/domain/mybible/planSchema';
+import {
+  countVersesInRange,
+  type VersificationProfile,
+} from '@/domain/mybible/versification';
+import { BookCombobox } from '@/modules/plans/components/BookCombobox';
+import { ActionMenu } from '@/ui/primitives/ActionMenu';
+import { Badge } from '@/ui/primitives/Badge';
+import { Button } from '@/ui/primitives/Button';
+
+interface PlanItemsEditorProps {
+  items: PlanReadingItem[];
+  versification: VersificationProfile;
+  onUpdateItem: (id: string, patch: Partial<PlanReadingItem>) => void;
+  onAddItem: () => void;
+  onAddItemForDay: (day: number) => void;
+  onAddNextReading: () => void;
+  onMoveItem: (id: string, direction: 'up' | 'down') => void;
+  onDeleteItem: (id: string) => void;
+  onOpenAutoBalance: () => void;
+  onOpenImport: () => void;
+  onOpenMagicImage: () => void;
+}
+
+const DAYS_PER_PAGE = 35;
+
+export function PlanItemsEditor({
+  items,
+  versification,
+  onUpdateItem,
+  onAddItem,
+  onAddItemForDay,
+  onAddNextReading,
+  onMoveItem,
+  onDeleteItem,
+  onOpenAutoBalance,
+  onOpenImport,
+  onOpenMagicImage,
+}: PlanItemsEditorProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith('en') ? 'en' : 'es';
+
+  const [filterText, setFilterText] = useState('');
+  const [visibleDaysLimit, setVisibleDaysLimit] = useState(DAYS_PER_PAGE);
+
+  const filteredItems = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => {
+      const dayMatch = String(item.day) === q || `dia ${item.day}` === q || `day ${item.day}` === q;
+      const bookLong = getBookName(item.book_number, lang, false).toLowerCase();
+      const bookShort = getBookName(item.book_number, lang, true).toLowerCase();
+      return dayMatch || bookLong.includes(q) || bookShort.includes(q);
+    });
+  }, [items, filterText, lang]);
+
+  // Group by day for mobile cards and day pagination
+  const groupedDays = useMemo(() => {
+    const map = new Map<number, PlanReadingItem[]>();
+    for (const item of filteredItems) {
+      const existing = map.get(item.day);
+      if (existing) {
+        existing.push(item);
+      } else {
+        map.set(item.day, [item]);
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+  }, [filteredItems]);
+
+  const visibleGroups = useMemo(
+    () => groupedDays.slice(0, visibleDaysLimit),
+    [groupedDays, visibleDaysLimit],
+  );
+
+  const visibleItems = useMemo(
+    () => visibleGroups.flatMap(([, dayItems]) => dayItems),
+    [visibleGroups],
+  );
+
+  const hasMoreDays = groupedDays.length > visibleDaysLimit;
+
+  const parseOptionalInt = (raw: string): number | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    return Number.isFinite(num) && num >= 1 ? Math.trunc(num) : null;
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex-1 max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={filterText}
+            onChange={(e) => {
+              setFilterText(e.target.value);
+              setVisibleDaysLimit(DAYS_PER_PAGE);
+            }}
+            placeholder={t('plans.editor.filterPlaceholder')}
+            aria-label={t('plans.editor.filterPlaceholder')}
+            className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-base sm:text-sm text-[var(--text-primary)]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionMenu
+            label={t('plans.actions.assistantMenu')}
+            icon={<Wand2 className="size-4" aria-hidden="true" />}
+            variant="secondary"
+            items={[
+              {
+                id: 'next-reading',
+                label: t('plans.actions.nextReading'),
+                icon: <Sparkles className="size-4" />,
+                onSelect: onAddNextReading,
+              },
+              {
+                id: 'auto-balance',
+                label: t('plans.actions.autoBalance'),
+                icon: <Wand2 className="size-4" />,
+                onSelect: onOpenAutoBalance,
+              },
+              {
+                id: 'magic-image',
+                label: t('plans.actions.magicImage'),
+                icon: <ImagePlus className="size-4" />,
+                dividerBefore: true,
+                onSelect: onOpenMagicImage,
+              },
+              {
+                id: 'import',
+                label: t('plans.actions.importTextOrJson'),
+                icon: <FileSpreadsheet className="size-4" />,
+                onSelect: onOpenImport,
+              },
+            ]}
+          />
+          {items.length > 0 ? (
+            <Button
+              variant="secondary"
+              onClick={() => onAddItemForDay(items[items.length - 1]?.day ?? 1)}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t('plans.actions.addSameDay')}
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={onAddItem}>
+            <Plus className="size-4" aria-hidden="true" />
+            {t('plans.actions.addReading')}
+          </Button>
+        </div>
+      </div>
+
+      {visibleItems.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--border-structural)] bg-[var(--bg-surface)] p-8 text-center">
+          <p className="text-sm font-medium text-[var(--text-secondary)]">
+            {t('plans.editor.emptyState')}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button variant="primary" onClick={onAddItem}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t('plans.actions.addReading')}
+            </Button>
+            <Button variant="secondary" onClick={onOpenAutoBalance}>
+              <Wand2 className="size-3.5" aria-hidden="true" />
+              {t('plans.actions.autoBalance')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-structural)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.day')}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.evening')}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.order')}</th>
+                  <th className="px-3 py-2.5 font-semibold">{t('plans.columns.book')}</th>
+                  <th className="px-2 py-2.5 font-semibold">{t('plans.columns.startChapter')}</th>
+                  <th className="px-2 py-2.5 font-semibold">{t('plans.columns.startVerse')}</th>
+                  <th className="px-2 py-2.5 font-semibold">{t('plans.columns.endChapter')}</th>
+                  <th className="px-2 py-2.5 font-semibold">{t('plans.columns.endVerse')}</th>
+                  <th className="w-32 min-w-32 max-w-32 px-3 py-2.5 font-semibold">{t('plans.columns.verses')}</th>
+                  <th className="px-3 py-2.5 font-semibold text-right">
+                    {t('plans.columns.actions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-structural)]">
+                {visibleItems.map((row) => {
+                  const rowIssues = validatePlanItem(row, versification);
+                  const rowErrors = rowIssues.filter((i) => i.severity === 'error');
+                  const verseCount = countVersesInRange(
+                    row.book_number,
+                    row.start_chapter,
+                    row.start_verse,
+                    row.end_chapter,
+                    row.end_verse,
+                    versification,
+                  );
+
+                  return (
+                    <tr
+                      key={row.id}
+                      className={
+                        rowErrors.length > 0
+                          ? 'bg-rose-500/5 transition-colors duration-[var(--duration-quick)]'
+                          : 'hover:bg-[var(--bg-subtle)]/60 transition-colors duration-[var(--duration-quick)]'
+                      }
+                    >
+                      <td className="px-3 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.day}
+                          aria-label={`${t('plans.columns.day')} ${row.day}`}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                            })
+                          }
+                          className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <select
+                          value={row.evening}
+                          aria-label={t('plans.columns.evening')}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              evening: Number(e.target.value) === 1 ? 1 : 0,
+                            })
+                          }
+                          className="rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs"
+                        >
+                          <option value={0}>{t('plans.evening.morning')}</option>
+                          <option value={1}>{t('plans.evening.evening')}</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="inline-flex items-center gap-1">
+                          <span className="w-5 text-center font-mono tabular-nums text-[var(--text-secondary)]">
+                            {row.item}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onMoveItem(row.id, 'up')}
+                            title={t('plans.actions.moveUp')}
+                            aria-label={t('plans.actions.moveUp')}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                          >
+                            <ArrowUp className="size-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onMoveItem(row.id, 'down')}
+                            title={t('plans.actions.moveDown')}
+                            aria-label={t('plans.actions.moveDown')}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                          >
+                            <ArrowDown className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="w-44">
+                          <BookCombobox
+                            value={row.book_number}
+                            lang={lang}
+                            ariaLabel={t('plans.columns.book')}
+                            onChange={(bookNumber) =>
+                              onUpdateItem(row.id, { book_number: bookNumber })
+                            }
+                          />
+                        </div>
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.start_chapter}
+                          aria-label={t('plans.columns.startChapter')}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              start_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                            })
+                          }
+                          className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.start_verse ?? ''}
+                          placeholder="—"
+                          aria-label={t('plans.columns.startVerse')}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              start_verse: parseOptionalInt(e.target.value),
+                            })
+                          }
+                          className="w-14 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.end_chapter}
+                          aria-label={t('plans.columns.endChapter')}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              end_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                            })
+                          }
+                          className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.end_verse ?? ''}
+                          placeholder="—"
+                          aria-label={t('plans.columns.endVerse')}
+                          onChange={(e) =>
+                            onUpdateItem(row.id, {
+                              end_verse: parseOptionalInt(e.target.value),
+                            })
+                          }
+                          className="w-14 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
+                        />
+                      </td>
+                      <td className="w-32 min-w-32 max-w-32 px-3 py-2 tabular-nums">
+                        {rowErrors[0] ? (
+                          <span
+                            className="flex w-full items-center gap-1 text-[var(--status-danger)]"
+                            title={t(rowErrors[0].messageKey, rowErrors[0].params)}
+                          >
+                            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {t(rowErrors[0].messageKey, rowErrors[0].params)}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="flex w-full items-center gap-1 text-[var(--text-secondary)]">
+                            <CheckCircle2
+                              className="size-3.5 shrink-0 text-[var(--status-success)]"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {verseCount > 0 ? `${verseCount} v.` : 'OK'}
+                            </span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteItem(row.id)}
+                          aria-label={t('common.delete')}
+                          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-[var(--status-danger)]"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Stacked Daily Cards (< 768px) */}
+          <div className="space-y-3 md:hidden">
+            {visibleGroups.map(([dayNum, dayItems]) => (
+              <div
+                key={dayNum}
+                className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3.5 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-structural)] pb-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                      {t('plans.calendar.dayLabel', { day: dayNum })}
+                    </span>
+                    <Badge tone="neutral">
+                      {dayItems.map((i) => formatReadingReference(i, lang, true)).join(' · ')}
+                    </Badge>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onAddItemForDay(dayNum)}
+                    aria-label={`${t('plans.actions.addSameDay')} (${t('plans.calendar.dayLabel', { day: dayNum })})`}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>{t('plans.actions.addSameDay')}</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {dayItems.map((row) => {
+                    const rowErrors = validatePlanItem(row, versification).filter(
+                      (i) => i.severity === 'error',
+                    );
+                    return (
+                      <div
+                        key={row.id}
+                        className="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] p-3 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <BookCombobox
+                              value={row.book_number}
+                              lang={lang}
+                              ariaLabel={t('plans.columns.book')}
+                              onChange={(bookNumber) =>
+                                onUpdateItem(row.id, { book_number: bookNumber })
+                              }
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => onDeleteItem(row.id)}
+                            aria-label={t('common.delete')}
+                            className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.day')}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={row.day}
+                              aria-label={t('plans.columns.day')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.evening')}
+                            </label>
+                            <select
+                              value={row.evening}
+                              aria-label={t('plans.columns.evening')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  evening: Number(e.target.value) === 1 ? 1 : 0,
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base"
+                            >
+                              <option value={0}>{t('plans.evening.morning')}</option>
+                              <option value={1}>{t('plans.evening.evening')}</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-2">
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.startChapterShort')}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={row.start_chapter}
+                              aria-label={t('plans.columns.startChapter')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  start_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.startVerseShort')}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={row.start_verse ?? ''}
+                              placeholder="—"
+                              aria-label={t('plans.columns.startVerse')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  start_verse: parseOptionalInt(e.target.value),
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.endChapterShort')}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={row.end_chapter}
+                              aria-label={t('plans.columns.endChapter')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  end_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
+                              {t('plans.columns.endVerseShort')}
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              value={row.end_verse ?? ''}
+                              placeholder="—"
+                              aria-label={t('plans.columns.endVerse')}
+                              onChange={(e) =>
+                                onUpdateItem(row.id, {
+                                  end_verse: parseOptionalInt(e.target.value),
+                                })
+                              }
+                              className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
+                            />
+                          </div>
+                        </div>
+
+                        {rowErrors[0] ? (
+                          <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger)]">
+                            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                            {t(rowErrors[0].messageKey, rowErrors[0].params)}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {hasMoreDays ? (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="secondary"
+                onClick={() => setVisibleDaysLimit((prev) => prev + DAYS_PER_PAGE)}
+              >
+                {t('plans.editor.loadMoreDays', {
+                  shown: visibleGroups.length,
+                  total: groupedDays.length,
+                })}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

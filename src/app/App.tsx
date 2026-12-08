@@ -4,7 +4,6 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StudioShell } from '@/app/layouts/StudioShell';
 import { AuthCompletePage } from '@/app/pages/AuthCompletePage';
 import { HomePage } from '@/app/pages/HomePage';
-import { MilestonePlaceholderPage } from '@/app/pages/MilestonePlaceholderPage';
 
 const RegistryStudioPage = lazy(() =>
   import('@/modules/registry-studio/RegistryStudioPage').then((m) => ({
@@ -21,6 +20,12 @@ const InspectorPage = lazy(() =>
 const TechSpecsPage = lazy(() =>
   import('@/app/pages/TechSpecsPage').then((m) => ({
     default: m.TechSpecsPage,
+  })),
+);
+
+const PlansStudioPage = lazy(() =>
+  import('@/modules/plans/PlansStudioPage').then((m) => ({
+    default: m.PlansStudioPage,
   })),
 );
 
@@ -52,15 +57,7 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/registry" element={<RegistryStudioPage />} />
               <Route path="/inspector" element={<InspectorPage />} />
-              <Route
-                path="/plans"
-                element={
-                  <MilestonePlaceholderPage
-                    titleKey="placeholders.plans.title"
-                    descriptionKey="placeholders.plans.description"
-                  />
-                }
-              />
+              <Route path="/plans" element={<PlansStudioPage />} />
               <Route path="/tech" element={<TechSpecsPage />} />
               <Route path="/auth/complete" element={<AuthCompletePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
