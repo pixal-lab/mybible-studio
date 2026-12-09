@@ -415,11 +415,17 @@
       "magicImage": "Read from image (OCR)",
       "importTextOrJson": "Import text / JSON",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "insertHere": "Insert reading here…",
+      "insertBeforeShift": "Insert above (shift from Day {{day}})",
+      "insertAfterShift": "Insert after (shift from Day {{nextDay}})",
+      "insertSameDay": "Add to Day {{day}} (no shift)"
     },
     "editor": {
       "filterPlaceholder": "Filter by day or book…",
       "emptyState": "No readings yet in this plan. Add a row or use the auto-balancer.",
+      "noFilterMatches": "No readings match your filter.",
+      "clearFilter": "Clear filter",
       "loadMoreDays": "Show more days ({{shown}} of {{total}})",
       "endOfBibleReached": "Reached the end of Revelation."
     },

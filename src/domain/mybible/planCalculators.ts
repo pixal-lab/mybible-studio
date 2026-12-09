@@ -367,10 +367,16 @@ export function applySmartPlanItemPatch(
     }
   }
 
+  if (patch.end_chapter !== undefined && maxBookChapters !== null) {
+    next.end_chapter = Math.min(Math.max(1, next.end_chapter), maxBookChapters);
+  }
+
   if (
     patch.book_number !== undefined ||
     patch.start_chapter !== undefined ||
-    patch.end_chapter !== undefined
+    patch.end_chapter !== undefined ||
+    patch.start_verse !== undefined ||
+    patch.end_verse !== undefined
   ) {
     if (next.start_verse !== null) {
       const maxStartV = getChapterVerseCount(next.book_number, next.start_chapter, profile);
@@ -411,4 +417,50 @@ export function suggestAbbreviationFromTitle(title: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
+}
+
+export type InsertPlanItemMode = 'before_shift' | 'after_shift' | 'same_day';
+
+/**
+ * Inserts a new reading item relative to `anchorId`:
+ * - `before_shift`: inserts at `anchor.day` before `anchor`, shifting `day >= anchor.day` by +1.
+ * - `after_shift`: inserts at `anchor.day + 1` after `anchor`, shifting `day > anchor.day` by +1.
+ * - `same_day`: inserts at `anchor.day` right after `anchor` without shifting any days.
+ */
+export function insertPlanItemRelative(
+  items: readonly PlanReadingItem[],
+  anchorId: string,
+  mode: InsertPlanItemMode,
+  normalizeOrder: (rows: readonly PlanReadingItem[]) => PlanReadingItem[],
+): PlanReadingItem[] {
+  const anchorIdx = items.findIndex((i) => i.id === anchorId);
+  if (anchorIdx < 0) return [...items];
+  const anchor = items[anchorIdx]!;
+
+  const targetDay = mode === 'after_shift' ? anchor.day + 1 : anchor.day;
+  const newItem: PlanReadingItem = {
+    id: createPlanItemId(),
+    day: targetDay,
+    evening: 0,
+    item: 1,
+    book_number: anchor.book_number,
+    start_chapter: 1,
+    start_verse: null,
+    end_chapter: 1,
+    end_verse: null,
+  };
+
+  const shifted = items.map((row) => {
+    if (mode === 'before_shift' && row.day >= anchor.day) {
+      return { ...row, day: row.day + 1 };
+    }
+    if (mode === 'after_shift' && row.day > anchor.day) {
+      return { ...row, day: row.day + 1 };
+    }
+    return row;
+  });
+
+  const insertAt = mode === 'before_shift' ? anchorIdx : anchorIdx + 1;
+  shifted.splice(insertAt, 0, newItem);
+  return normalizeOrder(shifted);
 }

@@ -415,11 +415,17 @@
       "magicImage": "Leer desde imagen (OCR)",
       "importTextOrJson": "Importar texto / JSON",
       "moveUp": "Subir orden",
-      "moveDown": "Bajar orden"
+      "moveDown": "Bajar orden",
+      "insertHere": "Insertar lectura aquí…",
+      "insertBeforeShift": "Insertar arriba (desplazar desde Día {{day}})",
+      "insertAfterShift": "Insertar después (desplazar desde Día {{nextDay}})",
+      "insertSameDay": "Añadir en Día {{day}} (sin desplazar)"
     },
     "editor": {
       "filterPlaceholder": "Filtrar por día o libro…",
       "emptyState": "Aún no hay lecturas en este plan. Añade una fila o usa el auto-balanceador.",
+      "noFilterMatches": "Ninguna lectura coincide con tu búsqueda.",
+      "clearFilter": "Limpiar filtro",
       "loadMoreDays": "Mostrar más días ({{shown}} de {{total}})",
       "endOfBibleReached": "Ya llegaste al final de Apocalipsis."
     },

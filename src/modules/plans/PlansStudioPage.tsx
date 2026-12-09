@@ -24,6 +24,8 @@ import {
   applySmartPlanItemPatch,
   calculateNextReading,
   countPlanTotalVerses,
+  insertPlanItemRelative,
+  type InsertPlanItemMode,
 } from '@/domain/mybible/planCalculators';
 import {
   exportPlanToJson,
@@ -322,6 +324,18 @@ export function PlansStudioPage() {
     }));
   };
 
+  const handleInsertRelative = (anchorId: string, mode: InsertPlanItemMode) => {
+    setDoc((prev) => ({
+      ...prev,
+      items: insertPlanItemRelative(
+        prev.items,
+        anchorId,
+        mode,
+        normalizePlanItemsOrder,
+      ),
+    }));
+  };
+
   const handleApplyImport = (result: PlanImportResult, mode: 'replace' | 'append') => {
     setDoc((prev) => ({
       abbreviation: result.abbreviation || prev.abbreviation,
@@ -537,6 +551,7 @@ export function PlansStudioPage() {
           onUpdateItem={handleUpdateItem}
           onAddItem={handleAddItem}
           onAddItemForDay={handleAddItemForDay}
+          onInsertRelative={handleInsertRelative}
           onAddNextReading={handleAddNextReading}
           onMoveItem={handleMoveItem}
           onDeleteItem={handleDeleteItem}

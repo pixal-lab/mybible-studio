@@ -11,7 +11,6 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  DEUTEROCANONICAL_BOOKS,
   PROTOCANONICAL_BOOKS,
   type BibleBookSpec,
 } from '@/domain/mybible/bibleCatalog';
@@ -24,10 +23,7 @@ interface BookComboboxProps {
   className?: string;
 }
 
-const ALL_BOOKS: readonly BibleBookSpec[] = [
-  ...PROTOCANONICAL_BOOKS,
-  ...DEUTEROCANONICAL_BOOKS,
-];
+const ALL_BOOKS: readonly BibleBookSpec[] = PROTOCANONICAL_BOOKS;
 
 function normalizeSearch(raw: string): string {
   return raw
@@ -85,11 +81,9 @@ export function BookCombobox({
   const groupedSections = useMemo(() => {
     const ot = filteredBooks.filter((b) => b.testament === 'OT');
     const nt = filteredBooks.filter((b) => b.testament === 'NT');
-    const dc = filteredBooks.filter((b) => b.testament === 'DC');
     return [
       { key: 'ot', label: t('plans.books.ot'), books: ot },
       { key: 'nt', label: t('plans.books.nt'), books: nt },
-      { key: 'dc', label: t('plans.books.dc'), books: dc },
     ].filter((section) => section.books.length > 0);
   }, [filteredBooks, t]);
 

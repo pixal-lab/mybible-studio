@@ -68,6 +68,8 @@ describe('PlansStudioPage UI', () => {
     // Open BookCombobox (there are desktop + mobile instances; pick first)
     const bookTriggers = screen.getAllByRole('combobox', { name: /Libro/i });
     fireEvent.click(bookTriggers[0]!);
+    expect(screen.queryByText(/Deuterocanónicos/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Tobías/i })).not.toBeInTheDocument();
     const searchBox = screen.getByPlaceholderText(/Buscar libro/i);
     fireEvent.change(searchBox, { target: { value: 'Salmos' } });
     const psalmsOption = screen.getByRole('option', { name: /Salmos/i });
@@ -84,6 +86,19 @@ describe('PlansStudioPage UI', () => {
     expect(screen.getByText(/2 lecturas/i)).toBeInTheDocument();
     expect(screen.getByText(/1 días/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Subir orden/i }).length).toBeGreaterThan(0);
+
+    // Bottom-of-list quick add actions should include Siguiente lectura
+    const bottomNextBtn = screen.getByRole('button', { name: /Siguiente lectura/i });
+    fireEvent.click(bottomNextBtn);
+    expect(screen.getByText(/3 lecturas/i)).toBeInTheDocument();
+
+    // Lateral insert menu on a row: insert above and shift days (+1)
+    const insertTriggers = screen.getAllByRole('button', { name: /Insertar lectura aquí/i });
+    fireEvent.click(insertTriggers[0]!);
+    const insertBeforeItem = screen.getByRole('menuitem', { name: /Insertar arriba/i });
+    fireEvent.click(insertBeforeItem);
+    expect(screen.getByText(/4 lecturas/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 días/i)).toBeInTheDocument();
 
     // Metadata QoL helpers
     fireEvent.click(screen.getByRole('tab', { name: /Metadatos/i }));

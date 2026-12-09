@@ -18,6 +18,7 @@ import {
 } from '@/domain/mybible/bibleCatalog';
 import {
   formatReadingReference,
+  type InsertPlanItemMode,
 } from '@/domain/mybible/planCalculators';
 import {
   validatePlanItem,
@@ -25,9 +26,12 @@ import {
 } from '@/domain/mybible/planSchema';
 import {
   countVersesInRange,
+  getBookChapterCount,
+  getChapterVerseCount,
   type VersificationProfile,
 } from '@/domain/mybible/versification';
 import { BookCombobox } from '@/modules/plans/components/BookCombobox';
+import { RowInsertMenu } from '@/modules/plans/components/RowInsertMenu';
 import { ActionMenu } from '@/ui/primitives/ActionMenu';
 import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
@@ -38,6 +42,7 @@ interface PlanItemsEditorProps {
   onUpdateItem: (id: string, patch: Partial<PlanReadingItem>) => void;
   onAddItem: () => void;
   onAddItemForDay: (day: number) => void;
+  onInsertRelative: (anchorId: string, mode: InsertPlanItemMode) => void;
   onAddNextReading: () => void;
   onMoveItem: (id: string, direction: 'up' | 'down') => void;
   onDeleteItem: (id: string) => void;
@@ -54,6 +59,7 @@ export function PlanItemsEditor({
   onUpdateItem,
   onAddItem,
   onAddItemForDay,
+  onInsertRelative,
   onAddNextReading,
   onMoveItem,
   onDeleteItem,
@@ -182,23 +188,28 @@ export function PlanItemsEditor({
               },
             ]}
           />
-          {items.length > 0 ? (
-            <Button
-              variant="secondary"
-              onClick={() => onAddItemForDay(items[items.length - 1]?.day ?? 1)}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t('plans.actions.addSameDay')}
-            </Button>
-          ) : null}
-          <Button variant="primary" onClick={onAddItem}>
-            <Plus className="size-4" aria-hidden="true" />
-            {t('plans.actions.addReading')}
-          </Button>
         </div>
       </div>
 
       {visibleItems.length === 0 ? (
+        items.length > 0 && filterText.trim() ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-structural)] bg-[var(--bg-surface)] p-8 text-center">
+            <p className="text-sm font-medium text-[var(--text-secondary)]">
+              {t('plans.editor.noFilterMatches')}
+            </p>
+            <div className="mt-4 flex justify-center">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setFilterText('');
+                  setVisibleDaysLimit(DAYS_PER_PAGE);
+                }}
+              >
+                {t('plans.editor.clearFilter')}
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-2xl border border-dashed border-[var(--border-structural)] bg-[var(--bg-surface)] p-8 text-center">
           <p className="text-sm font-medium text-[var(--text-secondary)]">
             {t('plans.editor.emptyState')}
@@ -214,6 +225,7 @@ export function PlanItemsEditor({
             </Button>
           </div>
         </div>
+        )
       ) : (
         <>
           {/* Desktop Table */}
@@ -237,6 +249,9 @@ export function PlanItemsEditor({
                 {visibleItems.map((row) => {
                   const rowIssues = validatePlanItem(row, versification);
                   const rowErrors = rowIssues.filter((i) => i.severity === 'error');
+                  const maxBookChapters = getBookChapterCount(row.book_number, versification) ?? undefined;
+                  const maxStartVerses = getChapterVerseCount(row.book_number, row.start_chapter, versification) ?? undefined;
+                  const maxEndVerses = getChapterVerseCount(row.book_number, row.end_chapter, versification) ?? undefined;
                   const verseCount = countVersesInRange(
                     row.book_number,
                     row.start_chapter,
@@ -285,6 +300,7 @@ export function PlanItemsEditor({
                         <input
                           type="number"
                           min={1}
+                          max={maxBookChapters}
                           value={row.start_chapter}
                           aria-label={t('plans.columns.startChapter')}
                           onChange={(e) =>
@@ -299,6 +315,7 @@ export function PlanItemsEditor({
                         <input
                           type="number"
                           min={1}
+                          max={maxStartVerses}
                           value={row.start_verse ?? ''}
                           placeholder="—"
                           aria-label={t('plans.columns.startVerse')}
@@ -314,6 +331,7 @@ export function PlanItemsEditor({
                         <input
                           type="number"
                           min={1}
+                          max={maxBookChapters}
                           value={row.end_chapter}
                           aria-label={t('plans.columns.endChapter')}
                           onChange={(e) =>
@@ -328,6 +346,7 @@ export function PlanItemsEditor({
                         <input
                           type="number"
                           min={1}
+                          max={maxEndVerses}
                           value={row.end_verse ?? ''}
                           placeholder="—"
                           aria-label={t('plans.columns.endVerse')}
@@ -364,6 +383,11 @@ export function PlanItemsEditor({
                       </td>
                       <td className="px-3 py-2 text-right">
                         <div className="inline-flex items-center justify-end gap-0.5">
+                          <RowInsertMenu
+                            day={row.day}
+                            compact
+                            onInsert={(mode) => onInsertRelative(row.id, mode)}
+                          />
                           {(dayPositionMap.get(row.id)?.total ?? 1) > 1 ? (
                             <>
                               <button
@@ -440,6 +464,9 @@ export function PlanItemsEditor({
                     const rowErrors = validatePlanItem(row, versification).filter(
                       (i) => i.severity === 'error',
                     );
+                    const maxBookChapters = getBookChapterCount(row.book_number, versification) ?? undefined;
+                    const maxStartVerses = getChapterVerseCount(row.book_number, row.start_chapter, versification) ?? undefined;
+                    const maxEndVerses = getChapterVerseCount(row.book_number, row.end_chapter, versification) ?? undefined;
                     return (
                       <div
                         key={row.id}
@@ -458,6 +485,10 @@ export function PlanItemsEditor({
                           </div>
 
                           <div className="flex items-center gap-0.5 shrink-0">
+                            <RowInsertMenu
+                              day={row.day}
+                              onInsert={(mode) => onInsertRelative(row.id, mode)}
+                            />
                             {dayItems.length > 1 ? (
                               <>
                                 <button
@@ -517,6 +548,7 @@ export function PlanItemsEditor({
                             <input
                               type="number"
                               min={1}
+                              max={maxBookChapters}
                               value={row.start_chapter}
                               aria-label={t('plans.columns.startChapter')}
                               onChange={(e) =>
@@ -534,6 +566,7 @@ export function PlanItemsEditor({
                             <input
                               type="number"
                               min={1}
+                              max={maxStartVerses}
                               value={row.start_verse ?? ''}
                               placeholder="—"
                               aria-label={t('plans.columns.startVerse')}
@@ -552,6 +585,7 @@ export function PlanItemsEditor({
                             <input
                               type="number"
                               min={1}
+                              max={maxBookChapters}
                               value={row.end_chapter}
                               aria-label={t('plans.columns.endChapter')}
                               onChange={(e) =>
@@ -569,6 +603,7 @@ export function PlanItemsEditor({
                             <input
                               type="number"
                               min={1}
+                              max={maxEndVerses}
                               value={row.end_verse ?? ''}
                               placeholder="—"
                               aria-label={t('plans.columns.endVerse')}
@@ -609,6 +644,25 @@ export function PlanItemsEditor({
               </Button>
             </div>
           ) : null}
+
+          {/* Bottom-of-list quick add actions */}
+          <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3 sm:p-4">
+            <Button variant="secondary" onClick={onAddNextReading}>
+              <Sparkles className="size-4" aria-hidden="true" />
+              {t('plans.actions.nextReading')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => onAddItemForDay(items[items.length - 1]?.day ?? 1)}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t('plans.actions.addSameDay')}
+            </Button>
+            <Button variant="primary" onClick={onAddItem}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('plans.actions.addReading')}
+            </Button>
+          </div>
         </>
       )}
     </div>

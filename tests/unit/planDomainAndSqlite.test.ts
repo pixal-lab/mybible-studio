@@ -5,6 +5,7 @@ import {
   applySmartPlanItemPatch,
   calculateNextReading,
   generateBalancedPlan,
+  insertPlanItemRelative,
   parseLocalDateYmd,
   suggestAbbreviationFromTitle,
 } from '@/domain/mybible/planCalculators';
@@ -16,6 +17,7 @@ import {
 } from '@/domain/mybible/planImporter';
 import {
   createPlanItemId,
+  normalizePlanItemsOrder,
   validatePlanDocument,
   validatePlanItem,
   type PlanDocument,
@@ -285,11 +287,69 @@ describe('plan domain, calculators, importer, and sqlite roundtrip', () => {
     expect(switchedBook.end_chapter).toBe(1);
     expect(switchedBook.start_verse).toBe(25);
     expect(switchedBook.end_verse).toBe(25);
+
+    // Direct verse edits above chapter max are clamped to the chapter's max verses
+    const gen1 = {
+      ...base,
+      book_number: 10,
+      start_chapter: 1,
+      start_verse: null,
+      end_chapter: 1,
+      end_verse: null,
+    };
+    const cappedStart = applySmartPlanItemPatch(gen1, { start_verse: 99 }, 'RVR60');
+    expect(cappedStart.start_verse).toBe(31);
+    const cappedEnd = applySmartPlanItemPatch(gen1, { end_verse: 99 }, 'RVR60');
+    expect(cappedEnd.end_verse).toBe(31);
   });
 
   it('suggests clean module abbreviations from titles', () => {
     expect(suggestAbbreviationFromTitle('Plan de Lectura: Génesis & Éxodo 2026!')).toBe(
       'plan-de-lectura-genesis-exodo-2026',
     );
+  });
+
+  it('inserts readings before/after with day shifting or on the same day without shifting', () => {
+    const initial = [
+      {
+        id: 'a',
+        day: 1,
+        evening: 0 as const,
+        item: 1,
+        book_number: 10,
+        start_chapter: 1,
+        start_verse: null,
+        end_chapter: 1,
+        end_verse: null,
+      },
+      {
+        id: 'b',
+        day: 2,
+        evening: 0 as const,
+        item: 1,
+        book_number: 10,
+        start_chapter: 2,
+        start_verse: null,
+        end_chapter: 2,
+        end_verse: null,
+      },
+    ];
+
+    // Insert before Day 1 -> shifts Day 1..2 to Day 2..3
+    const beforeDay1 = insertPlanItemRelative(initial, 'a', 'before_shift', normalizePlanItemsOrder);
+    expect(beforeDay1.map((r) => r.day)).toEqual([1, 2, 3]);
+    expect(beforeDay1[1]?.id).toBe('a');
+    expect(beforeDay1[2]?.id).toBe('b');
+
+    // Insert after Day 1 -> new Day 2, shifts old Day 2 to Day 3
+    const afterDay1 = insertPlanItemRelative(initial, 'a', 'after_shift', normalizePlanItemsOrder);
+    expect(afterDay1.map((r) => r.day)).toEqual([1, 2, 3]);
+    expect(afterDay1[0]?.id).toBe('a');
+    expect(afterDay1[2]?.id).toBe('b');
+
+    // Insert same day on Day 1 -> keeps Day 2 intact and sets item=1,2 on Day 1
+    const sameDay1 = insertPlanItemRelative(initial, 'a', 'same_day', normalizePlanItemsOrder);
+    expect(sameDay1.map((r) => r.day)).toEqual([1, 1, 2]);
+    expect(sameDay1.map((r) => r.item)).toEqual([1, 2, 1]);
   });
 });
