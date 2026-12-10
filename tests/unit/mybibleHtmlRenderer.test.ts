@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMyBibleThemeColors,
-  expandContentFragments,
   MYBIBLE_THEME_PALETTES,
   renderMyBibleHtml,
+  scopeAndThemeHtmlStyle,
   validateMyBibleHtmlFragment,
 } from '@/infrastructure/html/mybibleHtmlRenderer';
 
@@ -32,27 +32,18 @@ describe('mybibleHtmlRenderer', () => {
     expect(nightHtml).toContain(MYBIBLE_THEME_PALETTES.night.blue);
   });
 
-  it('expands content_fragments and guards against cyclic inclusions', () => {
-    const fragments = {
-      header: '<h2>Title</h2><!-- INCLUDE(sub) -->',
-      sub: '<em>Subtitle</em>',
-      loopA: '<!-- INCLUDE(loopB) -->',
-      loopB: '<!-- INCLUDE(loopA) -->',
-    };
-
-    const ok = expandContentFragments('<!-- INCLUDE(header) -->', fragments);
-    expect(ok.html).toBe('<h2>Title</h2><em>Subtitle</em>');
-    expect(ok.missingFragmentIds).toEqual([]);
-    expect(ok.recursiveFragmentIds).toEqual([]);
-
-    const cyclic = expandContentFragments('<!-- INCLUDE(loopA) --><!-- INCLUDE(missing_id) -->', fragments);
-    expect(cyclic.recursiveFragmentIds).toEqual(['loopA']);
-    expect(cyclic.missingFragmentIds).toEqual(['missing_id']);
-  });
-
   it('flags forbidden <html>/<body> wrapper tags and <script> in validation', () => {
     const check = validateMyBibleHtmlFragment('<html><body><script>x</script></body></html>');
     expect(check.hasForbiddenWrapperTags).toBe(true);
     expect(check.hasScriptTag).toBe(true);
+  });
+
+  it('scopes and themes html_style CSS rules safely', () => {
+    const css = 'h3 { color: %COLOR_BLUE%; } @import url("evil"); <script>';
+    const scoped = scopeAndThemeHtmlStyle(css, '[data-mybible-preview="true"]', 'night');
+    expect(scoped).toContain('[data-mybible-preview="true"] h3');
+    expect(scoped).toContain(MYBIBLE_THEME_PALETTES.night.blue);
+    expect(scoped).not.toContain('@import');
+    expect(scoped).not.toContain('<script');
   });
 });

@@ -1,20 +1,17 @@
 import type { SqlJsStatic } from 'sql.js';
 import type {
   DevotionDayEntry,
-  DevotionFragment,
   DevotionsInfo,
 } from '@/domain/mybible/devotionsSchema';
 
 export interface RawDevotionsSqliteData {
   info: DevotionsInfo;
   entries: DevotionDayEntry[];
-  fragments: DevotionFragment[];
 }
 
 export interface CompileDevotionsSqliteInput {
   info: DevotionsInfo;
   entries: DevotionDayEntry[];
-  fragments: DevotionFragment[];
 }
 
 export function readDevotionsSqliteWithInstance(
@@ -49,18 +46,7 @@ export function readDevotionsSqliteWithInstance(
       }
     }
 
-    const fragments: DevotionFragment[] = [];
-    if (tableSet.has('content_fragments')) {
-      const fragRes = db.exec('SELECT id, fragment FROM content_fragments ORDER BY id ASC;');
-      for (const row of fragRes[0]?.values ?? []) {
-        fragments.push({
-          id: String(row[0] ?? ''),
-          fragment: row[1] == null ? '' : String(row[1]),
-        });
-      }
-    }
-
-    return { info, entries, fragments };
+    return { info, entries };
   } finally {
     db.close();
   }
@@ -96,20 +82,6 @@ export function compileDevotionsSqliteWithInstance(
         }
       } finally {
         devStmt.free();
-      }
-
-      const validFragments = input.fragments.filter((f) => f.id.trim().length > 0);
-      if (validFragments.length > 0) {
-        db.run('CREATE TABLE content_fragments (id TEXT, fragment TEXT);');
-        db.run('CREATE UNIQUE INDEX content_fragments_index ON content_fragments (id);');
-        const fragStmt = db.prepare('INSERT INTO content_fragments (id, fragment) VALUES (?, ?);');
-        try {
-          for (const frag of validFragments) {
-            fragStmt.run([frag.id.trim(), frag.fragment]);
-          }
-        } finally {
-          fragStmt.free();
-        }
       }
 
       db.run('COMMIT;');

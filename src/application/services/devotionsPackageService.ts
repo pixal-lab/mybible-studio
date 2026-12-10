@@ -43,7 +43,6 @@ export async function loadDevotionsFromBytes(
     abbreviation,
     info: raw.info,
     entries: raw.entries,
-    fragments: raw.fragments,
   };
 }
 
@@ -57,7 +56,6 @@ export async function compileDevotionsSqliteBytes(doc: DevotionsDocument): Promi
   return worker.compileDevotionsDatabase({
     info: doc.info,
     entries: doc.entries,
-    fragments: doc.fragments,
   });
 }
 

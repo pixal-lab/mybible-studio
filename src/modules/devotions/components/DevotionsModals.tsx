@@ -23,6 +23,8 @@ import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
 import { PROTOCANONICAL_BOOKS } from '@/domain/mybible/bibleCatalog';
 import {
   buildBibleHref,
+  buildCommentaryHref,
+  buildDictionaryHref,
   parseDevotionsFromJson,
   parseDevotionsFromStructuredText,
   validateDevotionsDocument,
@@ -41,14 +43,25 @@ interface BibleLinkModalProps {
   onInsert: (anchorHtml: string) => void;
 }
 
+type MyBibleLinkKind = 'bible' | 'dictionary' | 'commentary';
+
 export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('en') ? 'en' : 'es';
+  const [linkKind, setLinkKind] = useState<MyBibleLinkKind>('bible');
   const [bookNumber, setBookNumber] = useState(10);
   const [chapter, setChapter] = useState(1);
   const [startVerse, setStartVerse] = useState<string>('1');
   const [endVerse, setEndVerse] = useState<string>('');
+  const [topic, setTopic] = useState('');
   const [label, setLabel] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setLabel('');
+      setTopic('');
+    }
+  }, [open]);
 
   const book = useMemo(
     () => PROTOCANONICAL_BOOKS.find((b) => b.bookNumber === bookNumber),
@@ -56,6 +69,9 @@ export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalP
   );
 
   const defaultLabel = useMemo(() => {
+    if (linkKind === 'dictionary') {
+      return topic.trim() || 'H1254';
+    }
     const bookName = book
       ? locale === 'en'
         ? book.shortNameEn
@@ -63,16 +79,28 @@ export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalP
       : String(bookNumber);
     const sv = Number(startVerse);
     const ev = Number(endVerse);
+    if (linkKind === 'commentary') {
+      return `${bookName} ${chapter}:${sv > 0 ? sv : 1}`;
+    }
     if (sv > 0) {
       return ev > sv ? `${bookName} ${chapter}:${sv}-${ev}` : `${bookName} ${chapter}:${sv}`;
     }
     return `${bookName} ${chapter}`;
-  }, [book, bookNumber, chapter, endVerse, locale, startVerse]);
+  }, [book, bookNumber, chapter, endVerse, linkKind, locale, startVerse, topic]);
 
   const handleConfirm = () => {
-    const sv = startVerse.trim() ? Number(startVerse) : null;
-    const ev = endVerse.trim() ? Number(endVerse) : null;
-    const href = buildBibleHref(bookNumber, Math.max(1, chapter), sv, ev);
+    let href: string;
+    if (linkKind === 'dictionary') {
+      const cleanTopic = topic.trim() || 'H1254';
+      href = buildDictionaryHref(cleanTopic);
+    } else if (linkKind === 'commentary') {
+      const sv = startVerse.trim() ? Number(startVerse) : 1;
+      href = buildCommentaryHref(bookNumber, Math.max(1, chapter), sv);
+    } else {
+      const sv = startVerse.trim() ? Number(startVerse) : null;
+      const ev = endVerse.trim() ? Number(endVerse) : null;
+      href = buildBibleHref(bookNumber, Math.max(1, chapter), sv, ev);
+    }
     const text = label.trim() || defaultLabel;
     onInsert(`<a href="${href}">${text}</a>`);
     onOpenChange(false);
@@ -87,58 +115,115 @@ export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalP
       maxWidthClass="max-w-md"
     >
       <div className="space-y-4">
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-            {t('plans.columns.book')}
-          </label>
-          <BookCombobox
-            value={bookNumber}
-            lang={locale}
-            onChange={(nextBook) => setBookNumber(nextBook)}
-            ariaLabel={t('plans.columns.book')}
-          />
+        <div
+          role="radiogroup"
+          aria-label={t('devotions.bibleLinkModal.linkTypeLabel')}
+          className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--bg-subtle)] p-1"
+        >
+          {(
+            [
+              { id: 'bible', labelKey: 'devotions.bibleLinkModal.typeBible' },
+              { id: 'dictionary', labelKey: 'devotions.bibleLinkModal.typeDictionary' },
+              { id: 'commentary', labelKey: 'devotions.bibleLinkModal.typeCommentary' },
+            ] as const
+          ).map(({ id, labelKey }) => {
+            const active = linkKind === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setLinkKind(id)}
+                className={[
+                  'min-h-9 rounded-lg px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                  active
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                ].join(' ')}
+              >
+                {t(labelKey)}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-              {t('devotions.bibleLinkModal.chapter')}
+        {linkKind === 'dictionary' ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="devotions-link-topic"
+              className="block text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              {t('devotions.bibleLinkModal.topicLabel')}
             </label>
             <input
-              type="number"
-              min={1}
-              value={chapter}
-              onChange={(e) => setChapter(Math.max(1, Number(e.target.value) || 1))}
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
+              id="devotions-link-topic"
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="H1254"
+              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base md:text-sm"
             />
           </div>
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-              {t('devotions.bibleLinkModal.verseStart')}
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={startVerse}
-              onChange={(e) => setStartVerse(e.target.value)}
-              placeholder="1"
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-              {t('devotions.bibleLinkModal.verseEnd')}
-            </label>
-            <input
-              type="number"
-              min={1}
-              value={endVerse}
-              onChange={(e) => setEndVerse(e.target.value)}
-              placeholder=""
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
-            />
-          </div>
-        </div>
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                {t('plans.columns.book')}
+              </label>
+              <BookCombobox
+                value={bookNumber}
+                lang={locale}
+                usePortal={false}
+                onChange={(nextBook) => setBookNumber(nextBook)}
+                ariaLabel={t('plans.columns.book')}
+              />
+            </div>
+
+            <div className={linkKind === 'bible' ? 'grid grid-cols-3 gap-3' : 'grid grid-cols-2 gap-3'}>
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                  {t('devotions.bibleLinkModal.chapter')}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={chapter}
+                  onChange={(e) => setChapter(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                  {t('devotions.bibleLinkModal.verseStart')}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={startVerse}
+                  onChange={(e) => setStartVerse(e.target.value)}
+                  placeholder="1"
+                  className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
+                />
+              </div>
+              {linkKind === 'bible' && (
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                    {t('devotions.bibleLinkModal.verseEnd')}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={endVerse}
+                    onChange={(e) => setEndVerse(e.target.value)}
+                    placeholder=""
+                    className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         <div className="space-y-1">
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">

@@ -594,11 +594,8 @@
   },
   "devotions": {
     "title": "Devocionales Diarios",
-    "subtitle": "Crea, edita y previsualiza módulos .devotions con fragmentos HTML, citas bíblicas y temas Día/Noche.",
-    "summaryBadge": "{{days}} día(s) · {{fragments}} fragmento(s)",
     "tabs": {
       "editor": "Editor diario",
-      "fragments": "Fragmentos (INCLUDE)",
       "metadata": "Metadatos"
     },
     "actions": {
@@ -608,7 +605,9 @@
       "import": "Importar",
       "downloadZip": "Descargar .zip",
       "publishOneClick": "Publicar 1-Clic",
-      "duplicateDay": "Duplicar día"
+      "duplicateDay": "Duplicar día",
+      "shiftDayDown": "Mover al día anterior (-1)",
+      "shiftDayUp": "Mover al día siguiente (+1)"
     },
     "daysList": {
       "title": "Días del devocional",
@@ -619,23 +618,36 @@
     },
     "editor": {
       "hasIssues": "Con advertencias",
-      "insertBibleLink": "Cita B:",
+      "insertBibleLink": "Insertar cita",
       "htmlInputLabel": "HTML parcial del devocional"
+    },
+    "stats": {
+      "days": "{{count}} día(s)"
+    },
+    "visualEditor": {
+      "paragraph": "Párrafo normal",
+      "heading": "Título de sección",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "bulletList": "Lista con viñetas",
+      "colorsLabel": "Color del texto",
+      "colors": {
+        "text": "Color normal",
+        "red": "Rojo",
+        "green": "Verde",
+        "blue": "Azul",
+        "purple": "Morado",
+        "grey": "Gris"
+      },
+      "insertBlock": "Insertar bloque",
+      "toggleHtml": "Alternar entre editor visual y código HTML",
+      "htmlToggle": "HTML",
+      "canvasAriaLabel": "Editor visual del devocional"
     },
     "preview": {
       "title": "Vista previa sanitizada (DOMPurify)",
       "dayMode": "Día",
       "nightMode": "Noche"
-    },
-    "fragments": {
-      "title": "Fragmentos reutilizables (content_fragments)",
-      "subtitle": "Define bloques HTML reutilizables e insértalos con <!-- INCLUDE(id) -->.",
-      "add": "Nuevo fragmento",
-      "empty": "Aún no hay fragmentos. Agrega uno si necesitas compartir encabezados o estilos.",
-      "idLabel": "ID del fragmento (sin paréntesis)",
-      "invalidId": "El ID es obligatorio y no puede contener paréntesis '(' o ')'.",
-      "insertInclude": "Insertar INCLUDE",
-      "htmlLabel": "Contenido HTML del fragmento"
     },
     "meta": {
       "abbreviation": "Nombre corto del archivo (abreviatura)",
@@ -652,8 +664,13 @@
       "hyperlinkLanguages": "Idiomas de hipervínculos (hyperlink_languages)"
     },
     "bibleLinkModal": {
-      "title": "Insertar enlace bíblico (B:)",
-      "description": "Genera un enlace nativo de MyBible usando el catálogo canónico.",
+      "title": "Insertar enlace MyBible",
+      "description": "Genera un enlace nativo B:, S: o C:@ para MyBible.",
+      "linkTypeLabel": "Tipo de enlace MyBible",
+      "typeBible": "Biblia (B:)",
+      "typeDictionary": "Strong / Dic. (S:)",
+      "typeCommentary": "Comentario (C:@)",
+      "topicLabel": "Término o código Strong (ej. H1254, G26)",
       "chapter": "Capítulo",
       "verseStart": "Ver. inicio",
       "verseEnd": "Ver. fin",
@@ -662,7 +679,7 @@
     },
     "importModal": {
       "title": "Importar devocional",
-      "description": "Pega texto estructurado por días o un JSON con entries/fragments.",
+      "description": "Pega texto estructurado por días o un JSON con entries.",
       "modeText": "Texto estructurado",
       "modeJson": "JSON",
       "textPlaceholder": "Día 1: El comienzo\nReflexión inicial...\n\nDía 2: Esperanza\nContenido del día 2...",

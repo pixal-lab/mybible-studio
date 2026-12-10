@@ -594,11 +594,8 @@
   },
   "devotions": {
     "title": "Daily Devotions",
-    "subtitle": "Author, edit, and preview .devotions modules with HTML fragments, Bible links, and Day/Night themes.",
-    "summaryBadge": "{{days}} day(s) · {{fragments}} fragment(s)",
     "tabs": {
       "editor": "Daily editor",
-      "fragments": "Fragments (INCLUDE)",
       "metadata": "Metadata"
     },
     "actions": {
@@ -608,7 +605,9 @@
       "import": "Import",
       "downloadZip": "Download .zip",
       "publishOneClick": "1-Click Publish",
-      "duplicateDay": "Duplicate day"
+      "duplicateDay": "Duplicate day",
+      "shiftDayDown": "Move to previous day (-1)",
+      "shiftDayUp": "Move to next day (+1)"
     },
     "daysList": {
       "title": "Devotion days",
@@ -619,23 +618,36 @@
     },
     "editor": {
       "hasIssues": "Has warnings",
-      "insertBibleLink": "Bible B:",
+      "insertBibleLink": "Insert verse",
       "htmlInputLabel": "Devotion partial HTML"
+    },
+    "stats": {
+      "days": "{{count}} day(s)"
+    },
+    "visualEditor": {
+      "paragraph": "Normal paragraph",
+      "heading": "Section heading",
+      "bold": "Bold",
+      "italic": "Italic",
+      "bulletList": "Bullet list",
+      "colorsLabel": "Text color",
+      "colors": {
+        "text": "Default color",
+        "red": "Red",
+        "green": "Green",
+        "blue": "Blue",
+        "purple": "Purple",
+        "grey": "Grey"
+      },
+      "insertBlock": "Insert block",
+      "toggleHtml": "Toggle between visual editor and HTML source",
+      "htmlToggle": "HTML",
+      "canvasAriaLabel": "Visual devotion editor"
     },
     "preview": {
       "title": "Sanitized Live Preview (DOMPurify)",
       "dayMode": "Day",
       "nightMode": "Night"
-    },
-    "fragments": {
-      "title": "Reusable fragments (content_fragments)",
-      "subtitle": "Define reusable HTML blocks and insert them via <!-- INCLUDE(id) -->.",
-      "add": "New fragment",
-      "empty": "No fragments yet. Add one when you need shared headers or styles.",
-      "idLabel": "Fragment ID (no parentheses)",
-      "invalidId": "ID is required and cannot contain '(' or ')' parentheses.",
-      "insertInclude": "Insert INCLUDE",
-      "htmlLabel": "Fragment HTML content"
     },
     "meta": {
       "abbreviation": "Short filename (abbreviation)",
@@ -652,8 +664,13 @@
       "hyperlinkLanguages": "Hyperlink languages (hyperlink_languages)"
     },
     "bibleLinkModal": {
-      "title": "Insert Bible link (B:)",
-      "description": "Generate a native MyBible hyperlink using the canonical book catalog.",
+      "title": "Insert MyBible link",
+      "description": "Generate a native B:, S:, or C:@ MyBible hyperlink.",
+      "linkTypeLabel": "MyBible link type",
+      "typeBible": "Bible (B:)",
+      "typeDictionary": "Strong / Dict (S:)",
+      "typeCommentary": "Commentary (C:@)",
+      "topicLabel": "Topic or Strong code (e.g. H1254, G26)",
       "chapter": "Chapter",
       "verseStart": "Start verse",
       "verseEnd": "End verse",
@@ -662,7 +679,7 @@
     },
     "importModal": {
       "title": "Import devotions",
-      "description": "Paste structured day-by-day text or a JSON document with entries/fragments.",
+      "description": "Paste structured day-by-day text or a JSON document with entries.",
       "modeText": "Structured text",
       "modeJson": "JSON",
       "textPlaceholder": "Day 1: Beginning\nOpening thought...\n\nDay 2: Hope\nDay 2 content...",

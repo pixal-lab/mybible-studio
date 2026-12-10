@@ -1,16 +1,20 @@
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   BookOpen,
+  CheckCircle2,
   Cloud,
   CloudUpload,
   Copy,
   Download,
   FilePlus2,
   FileUp,
-  Moon,
+  FolderOpen,
   Plus,
   Search,
-  Sun,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -24,8 +28,8 @@ import { dropboxClient, useSessionStore } from '@/application/stores/useSessionS
 import { useToastStore } from '@/application/stores/useToastStore';
 import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
 import {
-  buildFragmentMap,
   createEmptyDevotionsDocument,
+  shiftDevotionDay,
   validateDevotionsDocument,
   type DevotionDayEntry,
   type DevotionsDocument,
@@ -33,30 +37,26 @@ import {
 } from '@/domain/mybible/devotionsSchema';
 import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
 import {
-  MYBIBLE_THEME_PALETTES,
-  renderMyBibleHtml,
-  type MyBiblePreviewTheme,
-} from '@/infrastructure/html/mybibleHtmlRenderer';
-import {
   loadModuleDraft,
   saveModuleDraft,
 } from '@/infrastructure/persistence/moduleDrafts';
-import { DevotionsFragmentsPanel } from '@/modules/devotions/components/DevotionsFragmentsPanel';
 import { DevotionsMetadataPanel } from '@/modules/devotions/components/DevotionsMetadataPanel';
 import {
   BibleLinkModal,
   DevotionsImportModal,
   PublishDevotionsPipelineModal,
 } from '@/modules/devotions/components/DevotionsModals';
+import { DevotionsVisualEditor } from '@/modules/devotions/components/DevotionsVisualEditor';
 import { DropboxModulePickerModal } from '@/modules/inspector/components/InspectorModals';
 import {
   useDropboxFilesQuery,
   useStorageErrorMessage,
 } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
+import { ActionMenu, type ActionMenuItem } from '@/ui/primitives/ActionMenu';
 import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
 
-type DevotionsTab = 'editor' | 'fragments' | 'metadata';
+type DevotionsTab = 'editor' | 'metadata';
 
 export function DevotionsStudioPage() {
   const { t } = useTranslation();
@@ -69,15 +69,14 @@ export function DevotionsStudioPage() {
   const dropboxFilesQuery = useDropboxFilesQuery();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [doc, setDoc] = useState<DevotionsDocument>(() => createEmptyDevotionsDocument());
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [daySearch, setDaySearch] = useState('');
   const [activeTab, setActiveTab] = useState<DevotionsTab>('editor');
-  const [previewTheme, setPreviewTheme] = useState<MyBiblePreviewTheme>('day');
 
   const [bibleModalOpen, setBibleModalOpen] = useState(false);
+  const [pendingInsert, setPendingInsert] = useState<{ id: number; html: string } | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [dropboxPickerOpen, setDropboxPickerOpen] = useState(false);
@@ -118,9 +117,7 @@ export function DevotionsStudioPage() {
         setDoc(draft.payload);
         setSelectedDay(draft.payload.entries[0]?.day ?? 1);
       })
-      .catch(() => {
-        // Ignore IndexedDB unavailability in tests/private mode
-      })
+      .catch(() => {})
       .finally(() => {
         if (!cancelled) setDraftHydrated(true);
       });
@@ -182,18 +179,6 @@ export function DevotionsStudioPage() {
     [selectedDay, sortedEntries],
   );
 
-  const fragmentMap = useMemo(() => buildFragmentMap(doc.fragments), [doc.fragments]);
-
-  const renderedPreview = useMemo(() => {
-    if (!activeEntry) {
-      return { sanitizedHtml: '', missingFragmentIds: [], recursiveFragmentIds: [] };
-    }
-    return renderMyBibleHtml(activeEntry.devotion, {
-      theme: previewTheme,
-      fragments: fragmentMap,
-    });
-  }, [activeEntry, fragmentMap, previewTheme]);
-
   const issuesByDay = useMemo(() => {
     const map = new Map<number, number>();
     for (const issue of validation.issues) {
@@ -212,20 +197,6 @@ export function DevotionsStudioPage() {
         item.day === activeEntry.day ? { ...item, devotion: nextHtml } : item,
       ),
     }));
-  };
-
-  const insertSnippetAtCursor = (snippet: string) => {
-    if (!activeEntry) return;
-    const el = textareaRef.current;
-    if (!el) {
-      updateActiveEntryHtml(`${activeEntry.devotion}${snippet}`);
-      return;
-    }
-    const start = el.selectionStart ?? activeEntry.devotion.length;
-    const end = el.selectionEnd ?? activeEntry.devotion.length;
-    const before = activeEntry.devotion.slice(0, start);
-    const after = activeEntry.devotion.slice(end);
-    updateActiveEntryHtml(`${before}${snippet}${after}`);
   };
 
   const handleAddNextDay = () => {
@@ -254,6 +225,13 @@ export function DevotionsStudioPage() {
     if (selectedDay === day && remaining[0]) {
       setSelectedDay(remaining[0].day);
     }
+  };
+
+  const handleShiftDay = (delta: -1 | 1) => {
+    if (!activeEntry) return;
+    const { entries, nextDay } = shiftDevotionDay(doc.entries, activeEntry.day, delta);
+    setDoc((prev) => ({ ...prev, entries }));
+    setSelectedDay(nextDay);
   };
 
   const handleFileInput = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -304,7 +282,6 @@ export function DevotionsStudioPage() {
       abbreviation: result.abbreviation ?? prev.abbreviation,
       info: result.info ? { ...prev.info, ...result.info } : prev.info,
       entries: result.entries,
-      fragments: result.fragments ?? prev.fragments,
     }));
     setSelectedDay(result.entries[0]?.day ?? 1);
     pushToast({
@@ -341,85 +318,103 @@ export function DevotionsStudioPage() {
     }
   };
 
-  const previewPalette = MYBIBLE_THEME_PALETTES[previewTheme];
+  const fileMenuItems: ActionMenuItem[] = [
+    {
+      id: 'new',
+      label: t('devotions.actions.new'),
+      icon: <FilePlus2 className="size-4" aria-hidden="true" />,
+      onSelect: () => {
+        setDoc(createEmptyDevotionsDocument());
+        setSelectedDay(1);
+      },
+    },
+    {
+      id: 'open-local',
+      label: t('devotions.actions.openFile'),
+      icon: <FileUp className="size-4" aria-hidden="true" />,
+      onSelect: () => fileInputRef.current?.click(),
+    },
+    ...(isConnected
+      ? [
+          {
+            id: 'open-dropbox',
+            label: t('devotions.actions.openDropbox'),
+            icon: <Cloud className="size-4" aria-hidden="true" />,
+            onSelect: () => setDropboxPickerOpen(true),
+          },
+        ]
+      : []),
+    {
+      id: 'import',
+      label: t('devotions.actions.import'),
+      icon: <Upload className="size-4" aria-hidden="true" />,
+      onSelect: () => setImportModalOpen(true),
+    },
+    {
+      id: 'download-zip',
+      label: t('devotions.actions.downloadZip'),
+      icon: <Download className="size-4" aria-hidden="true" />,
+      disabled: isCompiling,
+      onSelect: () => void handleDownloadZip(),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {t('devotions.title')}
             </h1>
-            <Badge tone={validation.valid ? 'success' : 'warning'}>
-              {t('devotions.summaryBadge', {
-                days: doc.entries.length,
-                fragments: doc.fragments.length,
-              })}
+            <Badge tone={validation.errorCount === 0 ? 'success' : 'danger'}>
+              {validation.errorCount === 0 ? (
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="size-3" aria-hidden="true" />
+                  {t('plans.validation.validBadge')}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <AlertCircle className="size-3" aria-hidden="true" />
+                  {t('plans.validation.errorCountBadge', { count: validation.errorCount })}
+                </span>
+              )}
             </Badge>
           </div>
-          <p className="max-w-[65ch] text-sm sm:text-base text-[var(--text-secondary)]">
-            {t('devotions.subtitle')}
-          </p>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] tabular-nums">
+            <span>
+              <strong className="text-[var(--text-primary)]">{doc.abbreviation || '—'}</strong>
+              .devotions.zip
+            </span>
+            <span>·</span>
+            <span>{t('devotions.stats.days', { count: doc.entries.length })}</span>
+            <span>·</span>
+            <span className="font-mono uppercase">{doc.info.language || '—'}</span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
+          <ActionMenu
+            label={t('plans.actions.fileMenu')}
+            icon={<FolderOpen className="size-4" aria-hidden="true" />}
             variant="secondary"
-            iconPosition="leading"
-            onClick={() => {
-              const empty = createEmptyDevotionsDocument();
-              setDoc(empty);
-              setSelectedDay(1);
-            }}
-          >
-            <FilePlus2 className="size-4" aria-hidden="true" />
-            <span>{t('devotions.actions.new')}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            iconPosition="leading"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <FileUp className="size-4" aria-hidden="true" />
-            <span>{t('devotions.actions.openFile')}</span>
-          </Button>
-          {isConnected && (
-            <Button
-              variant="secondary"
-              iconPosition="leading"
-              onClick={() => setDropboxPickerOpen(true)}
-            >
-              <Cloud className="size-4" aria-hidden="true" />
-              <span>{t('devotions.actions.openDropbox')}</span>
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            iconPosition="leading"
-            onClick={() => setImportModalOpen(true)}
-          >
-            <Upload className="size-4" aria-hidden="true" />
-            <span>{t('devotions.actions.import')}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            iconPosition="leading"
-            disabled={isCompiling}
-            onClick={() => void handleDownloadZip()}
-          >
-            <Download className="size-4" aria-hidden="true" />
-            <span>{t('devotions.actions.downloadZip')}</span>
-          </Button>
-          {isConnected && activeRegistry && (
-            <Button
-              variant="primary"
-              iconPosition="leading"
-              onClick={() => setPublishOpen(true)}
-            >
+            items={fileMenuItems}
+          />
+          {isConnected && activeRegistry ? (
+            <Button variant="primary" onClick={() => setPublishOpen(true)}>
               <CloudUpload className="size-4" aria-hidden="true" />
               <span>{t('devotions.actions.publishOneClick')}</span>
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={isCompiling}
+              onClick={() => void handleDownloadZip()}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              <span>{t('devotions.actions.downloadZip')}</span>
             </Button>
           )}
         </div>
@@ -429,33 +424,41 @@ export function DevotionsStudioPage() {
         ref={fileInputRef}
         type="file"
         accept=".sqlite3,.SQLite3,.zip"
+        aria-label={t('devotions.actions.openFile')}
         onChange={(e) => void handleFileInput(e)}
         className="sr-only"
       />
 
-      {/* Tabs */}
+      {/* Pill Tabs — aligned with PlansStudioPage */}
       <div
         role="tablist"
         aria-label={t('devotions.title')}
-        className="flex flex-wrap gap-1 border-b border-[var(--border-structural)]"
+        className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1"
       >
-        {(['editor', 'fragments', 'metadata'] as const).map((tab) => {
-          const active = activeTab === tab;
+        {(
+          [
+            { id: 'editor', labelKey: 'devotions.tabs.editor', icon: BookOpen },
+            { id: 'metadata', labelKey: 'devotions.tabs.metadata', icon: SlidersHorizontal },
+          ] as const
+        ).map(({ id, labelKey, icon: Icon }) => {
+          const selected = activeTab === id;
           return (
             <button
-              key={tab}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab)}
+              aria-selected={selected}
+              onClick={() => setActiveTab(id)}
               className={[
-                'min-h-[44px] px-4 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer',
-                active
-                  ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer',
+                'transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]',
+                selected
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
               ].join(' ')}
             >
-              {t(`devotions.tabs.${tab}`)}
+              <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t(labelKey)}</span>
             </button>
           );
         })}
@@ -464,8 +467,10 @@ export function DevotionsStudioPage() {
       {/* Tab: Editor */}
       {activeTab === 'editor' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Day selector sidebar (desktop) / compact selector (mobile) */}
-          <aside className="lg:col-span-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
+          <aside
+            aria-label={t('devotions.daysList.title')}
+            className="lg:col-span-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                 {t('devotions.daysList.title')}
@@ -530,165 +535,71 @@ export function DevotionsStudioPage() {
             </ul>
           </aside>
 
-          {/* Active Day HTML Editor + Live Preview */}
-          <section className="lg:col-span-8 space-y-4">
+          <section className="lg:col-span-8">
             {activeEntry && (
-              <>
-                <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                        {t('devotions.daysList.dayLabel', { day: activeEntry.day })}
-                      </span>
-                      {(issuesByDay.get(activeEntry.day) ?? 0) > 0 && (
-                        <Badge tone="warning">{t('devotions.editor.hasIssues')}</Badge>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="ghost"
-                        iconPosition="leading"
-                        onClick={handleDuplicateActiveDay}
-                      >
-                        <Copy className="size-3.5" aria-hidden="true" />
-                        <span>{t('devotions.actions.duplicateDay')}</span>
-                      </Button>
-                      <button
-                        type="button"
-                        disabled={doc.entries.length <= 1}
-                        onClick={() => handleDeleteDay(activeEntry.day)}
-                        aria-label={t('common.actions.delete')}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger)] disabled:opacity-40 cursor-pointer"
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
+              <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                      {t('devotions.daysList.dayLabel', { day: activeEntry.day })}
+                    </span>
+                    {(issuesByDay.get(activeEntry.day) ?? 0) > 0 && (
+                      <Badge tone="warning">{t('devotions.editor.hasIssues')}</Badge>
+                    )}
                   </div>
 
-                  {/* Quick HTML & MyBible Toolbar */}
-                  <div className="flex flex-wrap items-center gap-1.5 border-y border-[var(--border-structural)] py-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => insertSnippetAtCursor('<p></p>')}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={activeEntry.day <= 1}
+                      onClick={() => handleShiftDay(-1)}
+                      title={t('devotions.actions.shiftDayDown')}
+                      aria-label={t('devotions.actions.shiftDayDown')}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                     >
-                      &lt;p&gt;
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => insertSnippetAtCursor('<h3></h3>')}
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleShiftDay(1)}
+                      title={t('devotions.actions.shiftDayUp')}
+                      aria-label={t('devotions.actions.shiftDayUp')}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
-                      &lt;h3&gt;
-                    </Button>
+                      <ArrowDown className="size-4" aria-hidden="true" />
+                    </button>
                     <Button
-                      variant="secondary"
-                      onClick={() => insertSnippetAtCursor('<strong></strong>')}
-                    >
-                      B
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => insertSnippetAtCursor('<em></em>')}
-                    >
-                      I
-                    </Button>
-                    <Button
-                      variant="secondary"
+                      variant="ghost"
                       iconPosition="leading"
-                      onClick={() => setBibleModalOpen(true)}
+                      onClick={handleDuplicateActiveDay}
                     >
-                      <BookOpen className="size-3.5" aria-hidden="true" />
-                      <span>{t('devotions.editor.insertBibleLink')}</span>
+                      <Copy className="size-3.5" aria-hidden="true" />
+                      <span>{t('devotions.actions.duplicateDay')}</span>
                     </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        insertSnippetAtCursor('<font color="%COLOR_RED%"></font>')
-                      }
+                    <button
+                      type="button"
+                      disabled={doc.entries.length <= 1}
+                      onClick={() => handleDeleteDay(activeEntry.day)}
+                      aria-label={t('common.actions.delete')}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger)] disabled:opacity-40 cursor-pointer"
                     >
-                      %COLOR_RED%
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        insertSnippetAtCursor('<font color="%COLOR_BLUE%"></font>')
-                      }
-                    >
-                      %COLOR_BLUE%
-                    </Button>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
                   </div>
-
-                  <textarea
-                    ref={textareaRef}
-                    rows={8}
-                    value={activeEntry.devotion}
-                    onChange={(e) => updateActiveEntryHtml(e.target.value)}
-                    aria-label={t('devotions.editor.htmlInputLabel')}
-                    className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2.5 font-mono text-base md:text-sm text-[var(--text-primary)]"
-                  />
                 </div>
 
-                {/* Live Sanitized Day/Night Preview */}
-                <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {t('devotions.preview.title')}
-                    </h3>
-                    <div className="flex items-center gap-1 rounded-xl border border-[var(--border-structural)] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewTheme('day')}
-                        className={[
-                          'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer',
-                          previewTheme === 'day'
-                            ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
-                            : 'text-[var(--text-secondary)]',
-                        ].join(' ')}
-                      >
-                        <Sun className="size-3.5" aria-hidden="true" />
-                        <span>{t('devotions.preview.dayMode')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewTheme('night')}
-                        className={[
-                          'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer',
-                          previewTheme === 'night'
-                            ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
-                            : 'text-[var(--text-secondary)]',
-                        ].join(' ')}
-                      >
-                        <Moon className="size-3.5" aria-hidden="true" />
-                        <span>{t('devotions.preview.nightMode')}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    data-testid="devotions-live-preview"
-                    style={{
-                      backgroundColor: previewPalette.background,
-                      color: previewPalette.text,
-                    }}
-                    className="rounded-xl border border-[var(--border-structural)] p-4 text-sm leading-relaxed space-y-2 [&_a]:underline [&_h3]:text-base [&_h3]:font-semibold"
-                    dangerouslySetInnerHTML={{ __html: renderedPreview.sanitizedHtml }}
-                  />
-                </div>
-              </>
+                <DevotionsVisualEditor
+                  value={activeEntry.devotion}
+                  onChange={updateActiveEntryHtml}
+                  htmlStyle={doc.info.html_style}
+                  onOpenBibleModal={() => setBibleModalOpen(true)}
+                  pendingInsert={pendingInsert}
+                  onPendingInsertConsumed={() => setPendingInsert(null)}
+                />
+              </div>
             )}
           </section>
         </div>
-      )}
-
-      {activeTab === 'fragments' && (
-        <DevotionsFragmentsPanel
-          fragments={doc.fragments}
-          onChange={(fragments) => setDoc((prev) => ({ ...prev, fragments }))}
-          onInsertIntoActiveDay={(id) => {
-            setActiveTab('editor');
-            insertSnippetAtCursor(`<!-- INCLUDE(${id}) -->`);
-          }}
-        />
       )}
 
       {activeTab === 'metadata' && (
@@ -705,7 +616,9 @@ export function DevotionsStudioPage() {
       <BibleLinkModal
         open={bibleModalOpen}
         onOpenChange={setBibleModalOpen}
-        onInsert={(anchor) => insertSnippetAtCursor(anchor)}
+        onInsert={(anchor) =>
+          setPendingInsert((prev) => ({ id: (prev?.id ?? 0) + 1, html: `${anchor} ` }))
+        }
       />
 
       <DevotionsImportModal

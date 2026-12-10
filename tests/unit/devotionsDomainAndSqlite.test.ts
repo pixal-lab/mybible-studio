@@ -3,9 +3,12 @@ import initSqlJs, { type SqlJsStatic } from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   buildBibleHref,
+  buildCommentaryHref,
+  buildDictionaryHref,
   createEmptyDevotionsDocument,
   parseDevotionsFromJson,
   parseDevotionsFromStructuredText,
+  shiftDevotionDay,
   validateDevotionsDocument,
 } from '@/domain/mybible/devotionsSchema';
 import { validateModuleSummaryByType } from '@/domain/mybible/moduleValidators';
@@ -23,7 +26,7 @@ beforeAll(async () => {
 });
 
 describe('devotions domain & SQLite round-trip', () => {
-  it('validates devotions rules: language, duplicate days, forbidden html tags, and fragment IDs', () => {
+  it('validates devotions rules: language, duplicate days, and forbidden html tags', () => {
     const doc = createEmptyDevotionsDocument();
     expect(validateDevotionsDocument(doc).valid).toBe(true);
 
@@ -34,7 +37,6 @@ describe('devotions domain & SQLite round-trip', () => {
         { day: 1, devotion: '<html><body><script>bad()</script></body></html>' },
         { day: 1, devotion: '<p>Duplicate</p>' },
       ],
-      fragments: [{ id: 'bad(id)', fragment: '<p>x</p>' }],
     };
 
     const res = validateDevotionsDocument(invalid);
@@ -44,13 +46,28 @@ describe('devotions domain & SQLite round-trip', () => {
     expect(codes).toContain('DUPLICATE_DAY');
     expect(codes).toContain('FORBIDDEN_HTML_WRAPPER');
     expect(codes).toContain('FORBIDDEN_SCRIPT_TAG');
-    expect(codes).toContain('INVALID_FRAGMENT_ID');
   });
 
-  it('builds valid B: links and parses structured text and JSON imports', () => {
+  it('builds valid B:, S:, and C:@ links and parses structured text and JSON imports', () => {
     expect(buildBibleHref(10, 1, 1)).toBe('B:10 1:1');
     expect(buildBibleHref(230, 23, 1, 6)).toBe('B:230 23:1-6');
     expect(buildBibleHref(470, 5)).toBe('B:470 5');
+    expect(buildDictionaryHref(' H1254 ')).toBe('S:H1254');
+    expect(buildCommentaryHref(10, 1, 5)).toBe('C:@10 1:5');
+
+    const shifted = shiftDevotionDay(
+      [
+        { day: 1, devotion: '<p>One</p>' },
+        { day: 2, devotion: '<p>Two</p>' },
+      ],
+      1,
+      1,
+    );
+    expect(shifted.nextDay).toBe(2);
+    expect(shifted.entries).toEqual([
+      { day: 2, devotion: '<p>One</p>' },
+      { day: 1, devotion: '<p>Two</p>' },
+    ]);
 
     const textEntries = parseDevotionsFromStructuredText(
       'Día 1: Inicio\nPrimer párrafo\n\nDía 2: Seguimos\nSegundo párrafo',
@@ -63,33 +80,28 @@ describe('devotions domain & SQLite round-trip', () => {
       JSON.stringify({
         abbreviation: 'Pan',
         entries: [{ day: 1, devotion: '<p>Hola</p>' }],
-        fragments: [{ id: 'sig', fragment: '<hr/>' }],
       }),
     );
     expect(jsonImport.abbreviation).toBe('Pan');
     expect(jsonImport.entries).toHaveLength(1);
-    expect(jsonImport.fragments).toHaveLength(1);
   });
 
-  it('compiles and reads back .devotions.SQLite3 with content_fragments and passes inspector', () => {
+  it('compiles and reads back .devotions.SQLite3 and passes inspector', () => {
     const doc = createEmptyDevotionsDocument();
     doc.info.custom_preserved = 'keep-me';
     doc.entries.push({
       day: 2,
-      devotion: '<!-- INCLUDE(footer) --><p>Día 2</p>',
+      devotion: '<p>Día 2</p>',
     });
-    doc.fragments.push({ id: 'footer', fragment: '<p>Amén</p>' });
 
     const bytes = compileDevotionsSqliteWithInstance(SQL, {
       info: doc.info,
       entries: doc.entries,
-      fragments: doc.fragments,
     });
 
     const raw = readDevotionsSqliteWithInstance(SQL, bytes);
     expect(raw.info.custom_preserved).toBe('keep-me');
     expect(raw.entries).toHaveLength(2);
-    expect(raw.fragments).toEqual([{ id: 'footer', fragment: '<p>Amén</p>' }]);
 
     const inspected = inspectSqliteWithInstance(SQL, bytes);
     const issues = validateModuleSummaryByType({

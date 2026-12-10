@@ -45,58 +45,8 @@ const COLOR_TOKEN_KEYS: Array<{ token: string; index: string; paletteKey: keyof 
   { token: '%COLOR_GREY%', index: '5', paletteKey: 'grey' },
 ];
 
-const INCLUDE_COMMENT_RE =
-  /<!--\s*INCLUDE\(([^)]+)\)(?:\s+FROM\(([^)]+)\))?(?:\s+TEXTUAL\((true|false)\))?\s*-->/gi;
-
 const ALLOWED_MYBIBLE_URI_RE =
   /^(?:(?:https?|mailto|tel):|B:|S:|C:@|#)/i;
-
-export interface ExpandFragmentsResult {
-  html: string;
-  missingFragmentIds: string[];
-  recursiveFragmentIds: string[];
-}
-
-/**
- * Expands `<!-- INCLUDE(id) -->` placeholders using the provided fragments map,
- * guarding against cyclic inclusions.
- */
-export function expandContentFragments(
-  rawHtml: string,
-  fragments: Record<string, string> = {},
-  maxDepth = 8,
-): ExpandFragmentsResult {
-  const missing = new Set<string>();
-  const recursive = new Set<string>();
-
-  const expand = (input: string, stack: Set<string>, depth: number): string => {
-    if (depth >= maxDepth) return input;
-    return input.replace(INCLUDE_COMMENT_RE, (fullMatch, rawId: string, fromModule?: string) => {
-      const id = rawId.trim();
-      // External module includes (`FROM(...)`) cannot be resolved locally without loading that module
-      if (fromModule && fromModule.trim().length > 0) {
-        return fullMatch;
-      }
-      if (stack.has(id)) {
-        recursive.add(id);
-        return '';
-      }
-      if (!(id in fragments)) {
-        missing.add(id);
-        return fullMatch;
-      }
-      const nextStack = new Set(stack);
-      nextStack.add(id);
-      return expand(fragments[id] ?? '', nextStack, depth + 1);
-    });
-  };
-
-  return {
-    html: expand(rawHtml, new Set<string>(), 0),
-    missingFragmentIds: [...missing],
-    recursiveFragmentIds: [...recursive],
-  };
-}
 
 /**
  * Replaces MyBible `%COLOR_*%` placeholders and `<font color="0..5">` indices
@@ -122,17 +72,14 @@ export function applyMyBibleThemeColors(
 
 export interface RenderMyBibleHtmlOptions {
   theme?: MyBiblePreviewTheme;
-  fragments?: Record<string, string>;
 }
 
 export interface RenderedMyBibleHtml {
   sanitizedHtml: string;
-  missingFragmentIds: string[];
-  recursiveFragmentIds: string[];
 }
 
 /**
- * Expands fragments, resolves MyBible theme colors, and sanitizes HTML via DOMPurify
+ * Resolves MyBible theme colors and sanitizes HTML via DOMPurify
  * so it is safe to render inside React previews.
  */
 export function renderMyBibleHtml(
@@ -140,8 +87,7 @@ export function renderMyBibleHtml(
   options: RenderMyBibleHtmlOptions = {},
 ): RenderedMyBibleHtml {
   const theme = options.theme ?? 'day';
-  const expanded = expandContentFragments(rawHtml, options.fragments ?? {});
-  const themed = applyMyBibleThemeColors(expanded.html, theme);
+  const themed = applyMyBibleThemeColors(rawHtml, theme);
 
   const sanitizedHtml = DOMPurify.sanitize(themed, {
     ALLOWED_URI_REGEXP: ALLOWED_MYBIBLE_URI_RE,
@@ -153,32 +99,52 @@ export function renderMyBibleHtml(
 
   return {
     sanitizedHtml,
-    missingFragmentIds: expanded.missingFragmentIds,
-    recursiveFragmentIds: expanded.recursiveFragmentIds,
   };
 }
 
 export interface HtmlValidationSummary {
   hasForbiddenWrapperTags: boolean;
   hasScriptTag: boolean;
-  missingFragmentIds: string[];
-  recursiveFragmentIds: string[];
 }
 
 /**
- * Checks MyBible HTML content rules (no `<html>`/`<body>`, no `<script>`, no cyclic/missing includes).
+ * Checks MyBible HTML content rules (no `<html>`/`<body>`, no `<script>`).
  */
-export function validateMyBibleHtmlFragment(
-  rawHtml: string,
-  fragments: Record<string, string> = {},
-): HtmlValidationSummary {
+export function validateMyBibleHtmlFragment(rawHtml: string): HtmlValidationSummary {
   const hasForbiddenWrapperTags = /<\s*\/?\s*(?:html|body)\b/i.test(rawHtml);
   const hasScriptTag = /<\s*script\b/i.test(rawHtml);
-  const expanded = expandContentFragments(rawHtml, fragments);
   return {
     hasForbiddenWrapperTags,
     hasScriptTag,
-    missingFragmentIds: expanded.missingFragmentIds,
-    recursiveFragmentIds: expanded.recursiveFragmentIds,
   };
+}
+
+/**
+ * Resolves `%COLOR_*%` tokens in a module's `html_style` CSS string and scopes
+ * top-level rules inside `scopeSelector` so preview styles never leak to the app shell.
+ */
+export function scopeAndThemeHtmlStyle(
+  rawCss: string,
+  scopeSelector: string,
+  theme: MyBiblePreviewTheme = 'day',
+): string {
+  const trimmed = rawCss.trim();
+  if (!trimmed) return '';
+  // Strip dangerous constructs or tag breakouts
+  const cleaned = trimmed
+    .replace(/[<>]/g, '')
+    .replace(/@import\b[^;]*;?/gi, '')
+    .replace(/expression\s*\(/gi, '')
+    .replace(/javascript\s*:/gi, '');
+  const themed = applyMyBibleThemeColors(cleaned, theme);
+  // Scope selector blocks (`h3, p { ... }` -> `${scopeSelector} h3, ${scopeSelector} p { ... }`)
+  return themed.replace(/(^|\})\s*([^@{}]+?)\s*\{/g, (_m, brace: string, selectorList: string) => {
+    const scoped = selectorList
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => (s.startsWith(scopeSelector) ? s : `${scopeSelector} ${s}`))
+      .join(', ');
+    return `${brace} ${scoped} {`;
+  });
 }

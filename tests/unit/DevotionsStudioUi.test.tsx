@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -26,11 +26,21 @@ describe('DevotionsStudioPage UI', () => {
     await i18n.changeLanguage('es');
   });
 
-  it('edits day HTML, sanitizes XSS in live preview, and toggles Day/Night theme', () => {
-    renderDevotionsStudio();
+  it('renders visual WYSIWYG canvas by default, toggles Day/Night theme, and sanitizes HTML', async () => {
+    await act(async () => {
+      renderDevotionsStudio();
+    });
 
     expect(screen.getByText('Devocionales Diarios')).toBeInTheDocument();
 
+    const canvas = screen.getByTestId('devotions-visual-canvas');
+    expect(canvas).toHaveAttribute('contenteditable', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Noche/i }));
+    expect(canvas.style.backgroundColor).toBe('rgb(17, 24, 39)');
+
+    // Optional HTML source toggle for advanced users
+    fireEvent.click(screen.getByRole('button', { name: /HTML/i }));
     const textarea = screen.getByLabelText(/HTML parcial del devocional/i);
     fireEvent.change(textarea, {
       target: {
@@ -38,38 +48,47 @@ describe('DevotionsStudioPage UI', () => {
       },
     });
 
-    const preview = screen.getByTestId('devotions-live-preview');
-    expect(preview.innerHTML).toContain('Alerta');
-    expect(preview.innerHTML).not.toContain('<script');
-
-    fireEvent.click(screen.getByRole('button', { name: /Noche/i }));
-    expect(preview.style.backgroundColor).toBe('rgb(17, 24, 39)');
+    fireEvent.click(screen.getByRole('button', { name: /HTML/i }));
+    const updatedCanvas = screen.getByTestId('devotions-visual-canvas');
+    expect(updatedCanvas.innerHTML).toContain('Alerta');
+    expect(updatedCanvas.innerHTML).not.toContain('<script');
   });
 
-  it('adds days, inserts B: links via modal, manages fragments, and imports structured text', () => {
-    renderDevotionsStudio();
+  it('adds and shifts days, inserts B: and S: links via modal, and imports structured text', async () => {
+    await act(async () => {
+      renderDevotionsStudio();
+    });
 
-    // Add day 2
+    // Add day 2 and shift it back to day 1
     fireEvent.click(screen.getByRole('button', { name: /Agregar día/i }));
     expect(screen.getByText(/2 día\(s\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Mover al día anterior/i }));
 
-    // Insert Bible link via modal
-    fireEvent.click(screen.getByRole('button', { name: /Cita B:/i }));
+    // Open Link Modal and verify BookCombobox works inside the dialog
+    fireEvent.click(screen.getByRole('button', { name: /Insertar cita/i }));
+    const bookCombo = screen.getByRole('combobox', { name: /Libro/i });
+    fireEvent.click(bookCombo);
+    const searchBox = screen.getByPlaceholderText(/Buscar libro/i);
+    fireEvent.change(searchBox, { target: { value: 'Salmos' } });
+    fireEvent.click(screen.getByRole('option', { name: /Salmos/i }));
+    expect(bookCombo).toHaveTextContent('Salmos');
+
     fireEvent.click(screen.getByRole('button', { name: /Insertar enlace/i }));
-    const textarea = screen.getByLabelText(/HTML parcial del devocional/i) as HTMLTextAreaElement;
-    expect(textarea.value).toContain('href="B:10 1:1"');
+    const canvas = screen.getByTestId('devotions-visual-canvas');
+    expect(canvas.innerHTML).toContain('href="B:230 1:1"');
 
-    // Switch to Fragments tab, create fragment and insert INCLUDE
-    fireEvent.click(screen.getByRole('tab', { name: /Fragmentos/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Nuevo fragmento/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Insertar INCLUDE/i }));
-    const updatedTextarea = screen.getByLabelText(
-      /HTML parcial del devocional/i,
-    ) as HTMLTextAreaElement;
-    expect(updatedTextarea.value).toContain('<!-- INCLUDE(fragment_1) -->');
+    // Open Link Modal again and insert a Strong/Dictionary (S:) link
+    fireEvent.click(screen.getByRole('button', { name: /Insertar cita/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Strong/i }));
+    fireEvent.change(screen.getByLabelText(/Término o código Strong/i), {
+      target: { value: 'H1254' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Insertar enlace/i }));
+    expect(screen.getByTestId('devotions-visual-canvas').innerHTML).toContain('href="S:H1254"');
 
-    // Import structured text
-    fireEvent.click(screen.getByRole('button', { name: /^Importar$/i }));
+    // Import structured text via File ActionMenu
+    fireEvent.click(screen.getByRole('button', { name: /Archivo/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Importar$/i }));
     const importBox = screen.getByPlaceholderText(/Día 1: El comienzo/i);
     fireEvent.change(importBox, {
       target: { value: 'Día 1: Uno\nTexto uno\nDía 2: Dos\nTexto dos\nDía 3: Tres\nTexto tres' },

@@ -88,6 +88,25 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     const axePlans = await new AxeBuilder({ page }).analyze();
     expect(axePlans.violations).toEqual([]);
 
+    // Navigate to Daily Devotions Studio (/devotions)
+    await page.goto('/#/devotions');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const hasOverflowDevotions = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowDevotions).toBe(false);
+
+    // Toggle Night preview and switch to Metadata tab
+    await page.getByRole('button', { name: /Noche|Night/i }).click();
+    const devotionsTabs = page.getByRole('tab');
+    await expect(devotionsTabs).toHaveCount(2);
+    await devotionsTabs.nth(1).click();
+    await devotionsTabs.nth(0).click();
+
+    const axeDevotions = await new AxeBuilder({ page }).analyze();
+    expect(axeDevotions.violations).toEqual([]);
+
     expect(consoleErrors).toEqual([]);
   });
 });

@@ -5,11 +5,6 @@ export interface DevotionDayEntry {
   devotion: string;
 }
 
-export interface DevotionFragment {
-  id: string;
-  fragment: string;
-}
-
 export interface DevotionsInfo {
   description?: string;
   detailed_info?: string;
@@ -26,13 +21,11 @@ export interface DevotionsDocument {
   abbreviation: string;
   info: DevotionsInfo;
   entries: DevotionDayEntry[];
-  fragments: DevotionFragment[];
 }
 
 export interface DevotionsValidationIssue {
   code: string;
   day?: number;
-  fragmentId?: string;
   params?: Record<string, string | number>;
 }
 
@@ -47,12 +40,6 @@ export function isValidDevotionsAbbreviation(abbr: string): boolean {
   const trimmed = abbr.trim();
   if (!trimmed || trimmed.length > 48) return false;
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(trimmed) && !/\.(devotions|zip|sqlite3)$/i.test(trimmed);
-}
-
-export function isValidFragmentId(id: string): boolean {
-  const trimmed = id.trim();
-  if (!trimmed) return false;
-  return !/[()]/.test(trimmed);
 }
 
 export function createEmptyDevotionsDocument(): DevotionsDocument {
@@ -73,7 +60,6 @@ export function createEmptyDevotionsDocument(): DevotionsDocument {
         devotion: '<p>Reflexión del día 1. Lee <a href="B:10 1:1">Génesis 1:1</a>.</p>',
       },
     ],
-    fragments: [],
   };
 }
 
@@ -92,15 +78,39 @@ export function buildBibleHref(
   return `B:${bookNumber} ${chapter}`;
 }
 
-export function buildFragmentMap(fragments: DevotionFragment[]): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const frag of fragments) {
-    const id = frag.id.trim();
-    if (id) {
-      map[id] = frag.fragment;
-    }
+export function buildDictionaryHref(topic: string): string {
+  return `S:${topic.trim()}`;
+}
+
+export function buildCommentaryHref(
+  bookNumber: number,
+  chapter: number,
+  verse?: number | null,
+): string {
+  const v = verse != null && verse > 0 ? verse : 1;
+  return `C:@${bookNumber} ${chapter}:${v}`;
+}
+
+/**
+ * Shifts a devotion entry by `delta` (`-1` or `+1` day), swapping with any existing
+ * entry at the target day and keeping day >= 1.
+ */
+export function shiftDevotionDay(
+  entries: DevotionDayEntry[],
+  day: number,
+  delta: -1 | 1,
+): { entries: DevotionDayEntry[]; nextDay: number } {
+  const targetDay = day + delta;
+  if (targetDay < 1 || !entries.some((e) => e.day === day)) {
+    return { entries, nextDay: day };
   }
-  return map;
+  const hasCollision = entries.some((e) => e.day === targetDay);
+  const nextEntries = entries.map((entry) => {
+    if (entry.day === day) return { ...entry, day: targetDay };
+    if (hasCollision && entry.day === targetDay) return { ...entry, day };
+    return entry;
+  });
+  return { entries: nextEntries, nextDay: targetDay };
 }
 
 export function validateDevotionsDocument(doc: DevotionsDocument): DevotionsValidationResult {
@@ -130,20 +140,6 @@ export function validateDevotionsDocument(doc: DevotionsDocument): DevotionsVali
     pushError({ code: 'NO_ENTRIES' });
   }
 
-  const seenFragmentIds = new Set<string>();
-  for (const frag of doc.fragments) {
-    const id = frag.id.trim();
-    if (!isValidFragmentId(id)) {
-      pushError({ code: 'INVALID_FRAGMENT_ID', fragmentId: frag.id });
-      continue;
-    }
-    if (seenFragmentIds.has(id)) {
-      pushError({ code: 'DUPLICATE_FRAGMENT_ID', fragmentId: id });
-    }
-    seenFragmentIds.add(id);
-  }
-
-  const fragmentMap = buildFragmentMap(doc.fragments);
   const seenDays = new Set<number>();
 
   for (const entry of doc.entries) {
@@ -160,26 +156,12 @@ export function validateDevotionsDocument(doc: DevotionsDocument): DevotionsVali
       continue;
     }
 
-    const htmlCheck = validateMyBibleHtmlFragment(entry.devotion, fragmentMap);
+    const htmlCheck = validateMyBibleHtmlFragment(entry.devotion);
     if (htmlCheck.hasForbiddenWrapperTags) {
       pushError({ code: 'FORBIDDEN_HTML_WRAPPER', day: entry.day });
     }
     if (htmlCheck.hasScriptTag) {
       pushError({ code: 'FORBIDDEN_SCRIPT_TAG', day: entry.day });
-    }
-    for (const missingId of htmlCheck.missingFragmentIds) {
-      pushWarning({
-        code: 'MISSING_FRAGMENT_INCLUDE',
-        day: entry.day,
-        params: { id: missingId },
-      });
-    }
-    for (const cyclicId of htmlCheck.recursiveFragmentIds) {
-      pushError({
-        code: 'CYCLIC_FRAGMENT_INCLUDE',
-        day: entry.day,
-        params: { id: cyclicId },
-      });
     }
   }
 
@@ -193,7 +175,6 @@ export function validateDevotionsDocument(doc: DevotionsDocument): DevotionsVali
 
 export interface DevotionsImportResult {
   entries: DevotionDayEntry[];
-  fragments?: DevotionFragment[];
   info?: DevotionsInfo;
   abbreviation?: string;
 }
@@ -219,18 +200,8 @@ export function parseDevotionsFromJson(rawJson: string): DevotionsImportResult {
     }
   }
 
-  const fragments: DevotionFragment[] = [];
-  if (!Array.isArray(parsed) && Array.isArray(parsed.fragments)) {
-    for (const f of parsed.fragments as Array<Record<string, unknown>>) {
-      if (f && typeof f.id === 'string') {
-        fragments.push({ id: f.id, fragment: String(f.fragment ?? '') });
-      }
-    }
-  }
-
   return {
     entries: entries.sort((a, b) => a.day - b.day),
-    fragments: fragments.length > 0 ? fragments : undefined,
     info:
       !Array.isArray(parsed) && parsed.info && typeof parsed.info === 'object'
         ? (parsed.info as DevotionsInfo)
