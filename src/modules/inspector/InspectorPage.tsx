@@ -238,7 +238,11 @@ export function InspectorPage() {
       const remoteReg = await dropboxClient.downloadTextFile(params.registryPath);
       const parsedReg = ExtraModuleRegistrySchema.parse(JSON.parse(remoteReg.content));
 
-      await saveRegistrySnapshot(params.registryPath, remoteReg.rev, remoteReg.content);
+      try {
+        await saveRegistrySnapshot(params.registryPath, remoteReg.rev, remoteReg.content);
+      } catch {
+        // Local snapshot persistence is best-effort; never block Dropbox publishing
+      }
 
       const spec = MODULE_TYPE_SPECS[summary.moduleType];
       const langCode = spec.isLanguageNeutralInRegistry
@@ -531,7 +535,10 @@ export function InspectorPage() {
           </section>
 
           {/* Level 2: Clean Tabs */}
-          <div className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1">
+          <div
+            role="tablist"
+            className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1"
+          >
             {(
               [
                 ['validation', t('inspector.tabs.validation', { count: summary.issues.length })],
@@ -555,6 +562,8 @@ export function InspectorPage() {
                 <button
                   key={tabId}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setActiveTab(tabId)}
                   className={[
                     'min-h-10 shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',

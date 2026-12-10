@@ -53,6 +53,56 @@ interface PlanItemsEditorProps {
 
 const DAYS_PER_PAGE = 35;
 
+interface NumericIntInputProps {
+  value: number;
+  min?: number;
+  max?: number;
+  ariaLabel: string;
+  className: string;
+  onCommit: (nextValue: number) => void;
+}
+
+function NumericIntInput({
+  value,
+  min = 1,
+  max,
+  ariaLabel,
+  className,
+  onCommit,
+}: NumericIntInputProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      value={draft ?? String(value)}
+      aria-label={ariaLabel}
+      onFocus={() => setDraft(String(value))}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === '') return;
+        const parsed = Math.trunc(Number(raw));
+        if (Number.isFinite(parsed) && parsed >= min) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        if (draft !== null) {
+          const parsed = Math.trunc(Number(draft));
+          if (!Number.isFinite(parsed) || parsed < min) {
+            onCommit(min);
+          }
+          setDraft(null);
+        }
+      }}
+      className={className}
+    />
+  );
+}
+
 export function PlanItemsEditor({
   items,
   versification,
@@ -111,16 +161,17 @@ export function PlanItemsEditor({
   const hasMoreDays = groupedDays.length > visibleDaysLimit;
 
   const dayPositionMap = useMemo(() => {
-    const byDay = new Map<number, PlanReadingItem[]>();
+    const bySlotGroup = new Map<string, PlanReadingItem[]>();
     for (const item of items) {
-      const list = byDay.get(item.day);
+      const slotGroupKey = `${item.day}:${item.evening}`;
+      const list = bySlotGroup.get(slotGroupKey);
       if (list) list.push(item);
-      else byDay.set(item.day, [item]);
+      else bySlotGroup.set(slotGroupKey, [item]);
     }
     const map = new Map<string, { index: number; total: number }>();
-    for (const dayItems of byDay.values()) {
-      dayItems.forEach((item, index) => {
-        map.set(item.id, { index, total: dayItems.length });
+    for (const groupItems of bySlotGroup.values()) {
+      groupItems.forEach((item, index) => {
+        map.set(item.id, { index, total: groupItems.length });
       });
     }
     return map;
@@ -139,7 +190,7 @@ export function PlanItemsEditor({
       <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative flex-1 max-w-sm">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <input
@@ -151,7 +202,7 @@ export function PlanItemsEditor({
             }}
             placeholder={t('plans.editor.filterPlaceholder')}
             aria-label={t('plans.editor.filterPlaceholder')}
-            className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-base sm:text-sm text-[var(--text-primary)]"
+            className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-2 ps-9 pe-3 text-base sm:text-sm text-[var(--text-primary)]"
           />
         </div>
 
@@ -266,21 +317,15 @@ export function PlanItemsEditor({
                       key={row.id}
                       className={
                         rowErrors.length > 0
-                          ? 'bg-rose-500/5 transition-colors duration-[var(--duration-quick)]'
+                          ? 'bg-[var(--status-danger-bg)]/50 transition-colors duration-[var(--duration-quick)]'
                           : 'hover:bg-[var(--bg-subtle)]/60 transition-colors duration-[var(--duration-quick)]'
                       }
                     >
                       <td className="px-3 py-2">
-                        <input
-                          type="number"
-                          min={1}
+                        <NumericIntInput
                           value={row.day}
-                          aria-label={`${t('plans.columns.day')} ${row.day}`}
-                          onChange={(e) =>
-                            onUpdateItem(row.id, {
-                              day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                            })
-                          }
+                          ariaLabel={`${t('plans.columns.day')} ${row.day}`}
+                          onCommit={(day) => onUpdateItem(row.id, { day })}
                           className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
                         />
                       </td>
@@ -297,16 +342,12 @@ export function PlanItemsEditor({
                         </div>
                       </td>
                       <td className="px-2 py-2">
-                        <input
-                          type="number"
-                          min={1}
+                        <NumericIntInput
                           max={maxBookChapters}
                           value={row.start_chapter}
-                          aria-label={t('plans.columns.startChapter')}
-                          onChange={(e) =>
-                            onUpdateItem(row.id, {
-                              start_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                            })
+                          ariaLabel={t('plans.columns.startChapter')}
+                          onCommit={(start_chapter) =>
+                            onUpdateItem(row.id, { start_chapter })
                           }
                           className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
                         />
@@ -328,17 +369,11 @@ export function PlanItemsEditor({
                         />
                       </td>
                       <td className="px-2 py-2">
-                        <input
-                          type="number"
-                          min={1}
+                        <NumericIntInput
                           max={maxBookChapters}
                           value={row.end_chapter}
-                          aria-label={t('plans.columns.endChapter')}
-                          onChange={(e) =>
-                            onUpdateItem(row.id, {
-                              end_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                            })
-                          }
+                          ariaLabel={t('plans.columns.endChapter')}
+                          onCommit={(end_chapter) => onUpdateItem(row.id, { end_chapter })}
                           className="w-16 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-2 py-1 text-xs tabular-nums"
                         />
                       </td>
@@ -376,7 +411,9 @@ export function PlanItemsEditor({
                               aria-hidden="true"
                             />
                             <span className="truncate">
-                              {verseCount > 0 ? `${verseCount} v.` : 'OK'}
+                              {verseCount > 0
+                                ? t('plans.editor.verseCountShort', { count: verseCount })
+                                : t('plans.editor.rowOk')}
                             </span>
                           </span>
                         )}
@@ -460,10 +497,11 @@ export function PlanItemsEditor({
                 </div>
 
                 <div className="space-y-3">
-                  {dayItems.map((row, rowIdx) => {
+                  {dayItems.map((row) => {
                     const rowErrors = validatePlanItem(row, versification).filter(
                       (i) => i.severity === 'error',
                     );
+                    const rowPos = dayPositionMap.get(row.id);
                     const maxBookChapters = getBookChapterCount(row.book_number, versification) ?? undefined;
                     const maxStartVerses = getChapterVerseCount(row.book_number, row.start_chapter, versification) ?? undefined;
                     const maxEndVerses = getChapterVerseCount(row.book_number, row.end_chapter, versification) ?? undefined;
@@ -489,23 +527,23 @@ export function PlanItemsEditor({
                               day={row.day}
                               onInsert={(mode) => onInsertRelative(row.id, mode)}
                             />
-                            {dayItems.length > 1 ? (
+                            {(rowPos?.total ?? 1) > 1 ? (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => onMoveItem(row.id, 'up')}
-                                  disabled={rowIdx === 0}
+                                  disabled={(rowPos?.index ?? 0) === 0}
                                   aria-label={t('plans.actions.moveUp')}
-                                  className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                                  className="inline-flex size-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
                                 >
                                   <ArrowUp className="size-4" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onMoveItem(row.id, 'down')}
-                                  disabled={rowIdx === dayItems.length - 1}
+                                  disabled={(rowPos?.index ?? 0) >= (rowPos?.total ?? 1) - 1}
                                   aria-label={t('plans.actions.moveDown')}
-                                  className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
+                                  className="inline-flex size-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 disabled:pointer-events-none"
                                 >
                                   <ArrowDown className="size-4" aria-hidden="true" />
                                 </button>
@@ -515,7 +553,7 @@ export function PlanItemsEditor({
                               type="button"
                               onClick={() => onDeleteItem(row.id)}
                               aria-label={t('common.delete')}
-                              className="rounded-lg p-2 text-[var(--text-muted)] hover:text-[var(--status-danger)]"
+                              className="inline-flex size-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--status-danger)]"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
                             </button>
@@ -526,16 +564,10 @@ export function PlanItemsEditor({
                           <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
                             {t('plans.columns.day')}
                           </label>
-                          <input
-                            type="number"
-                            min={1}
+                          <NumericIntInput
                             value={row.day}
-                            aria-label={t('plans.columns.day')}
-                            onChange={(e) =>
-                              onUpdateItem(row.id, {
-                                day: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                              })
-                            }
+                            ariaLabel={t('plans.columns.day')}
+                            onCommit={(day) => onUpdateItem(row.id, { day })}
                             className="w-24 rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-base tabular-nums"
                           />
                         </div>
@@ -545,16 +577,12 @@ export function PlanItemsEditor({
                             <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
                               {t('plans.columns.startChapterShort')}
                             </label>
-                            <input
-                              type="number"
-                              min={1}
+                            <NumericIntInput
                               max={maxBookChapters}
                               value={row.start_chapter}
-                              aria-label={t('plans.columns.startChapter')}
-                              onChange={(e) =>
-                                onUpdateItem(row.id, {
-                                  start_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                                })
+                              ariaLabel={t('plans.columns.startChapter')}
+                              onCommit={(start_chapter) =>
+                                onUpdateItem(row.id, { start_chapter })
                               }
                               className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
                             />
@@ -582,17 +610,11 @@ export function PlanItemsEditor({
                             <label className="mb-0.5 block text-[11px] text-[var(--text-muted)]">
                               {t('plans.columns.endChapterShort')}
                             </label>
-                            <input
-                              type="number"
-                              min={1}
+                            <NumericIntInput
                               max={maxBookChapters}
                               value={row.end_chapter}
-                              aria-label={t('plans.columns.endChapter')}
-                              onChange={(e) =>
-                                onUpdateItem(row.id, {
-                                  end_chapter: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
-                                })
-                              }
+                              ariaLabel={t('plans.columns.endChapter')}
+                              onCommit={(end_chapter) => onUpdateItem(row.id, { end_chapter })}
                               className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] px-2 py-1.5 text-base tabular-nums"
                             />
                           </div>

@@ -249,7 +249,7 @@ export function ImportPlanModal({ open, onOpenChange, onApply }: ImportPlanModal
             onClick={() => setTab('text')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] ${
               tab === 'text'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
             }`}
           >
@@ -261,7 +261,7 @@ export function ImportPlanModal({ open, onOpenChange, onApply }: ImportPlanModal
             onClick={() => setTab('json')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-[var(--duration-quick)] ${
               tab === 'json'
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-foreground)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
             }`}
           >
@@ -516,24 +516,28 @@ export function PublishPlanPipelineModal({
     setRunning(true);
     setCompleted(false);
     setErrorMessage(null);
+    let currentStep: PipelineStepId = 'validate';
 
     try {
       // 1. Validate
+      currentStep = 'validate';
       setStep('validate', 'active');
       const validation = validatePlanDocument(doc, versification);
       if (!validation.valid) {
-        setStep('validate', 'error');
         throw new Error(t('plans.publish.validationFailed'));
       }
       setStep('validate', 'done');
 
       // 2 & 3. Compile SQLite & ZIP
+      currentStep = 'sqlite';
       setStep('sqlite', 'active');
       const compiled = await compilePlanPackage(doc);
       setStep('sqlite', 'done');
+      currentStep = 'zip';
       setStep('zip', 'done');
 
       // 4. Upload to Dropbox
+      currentStep = 'upload';
       setStep('upload', 'active');
       const parentFolder = getRegistryParentFolder(activeRegistry.path);
       const targetPath = joinDropboxPath(parentFolder, compiled.zipFileName);
@@ -542,6 +546,7 @@ export function PublishPlanPipelineModal({
       setStep('upload', 'done');
 
       // 5. Update active registry with optimistic rev
+      currentStep = 'registry';
       setStep('registry', 'active');
       const description =
         doc.info.description?.trim() || doc.info.description_es?.trim() || compiled.zipFileName;
@@ -591,6 +596,7 @@ export function PublishPlanPipelineModal({
         description: compiled.zipFileName,
       });
     } catch (err) {
+      setStep(currentStep, 'error');
       setErrorMessage(formatError(err));
     } finally {
       setRunning(false);

@@ -133,8 +133,8 @@ export function NoActiveRegistryCard() {
                 className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-start cursor-pointer transition-[background-color,border-color] duration-[var(--duration-quick)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] disabled:opacity-60"
               >
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate font-mono text-sm font-semibold text-[var(--text-primary)]">
-                    {file.name}
+                  <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                    {file.name.replace(/\.registry\.json$/i, '')}
                   </p>
                   <p className="truncate font-mono text-xs text-[var(--text-muted)]">
                     {folder || t('registry.rootFolder')}

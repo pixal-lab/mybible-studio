@@ -27,6 +27,7 @@ export function ModalDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 transition-opacity duration-[var(--duration-quick)]" />
         <Dialog.Content
+          aria-describedby={description ? undefined : undefined}
           className={[
             'fixed left-1/2 top-1/2 z-50 w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2',
             'max-h-[90dvh] overflow-y-auto rounded-2xl bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-elevated)]',

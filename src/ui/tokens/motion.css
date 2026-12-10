@@ -54,4 +54,9 @@
     --blur-medium: 0px;
     --blur-large: 0px;
   }
+
+  .animate-spin,
+  .animate-pulse {
+    animation: none !important;
+  }
 }

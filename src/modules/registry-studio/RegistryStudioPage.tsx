@@ -327,7 +327,7 @@ export function RegistryStudioPage() {
           language_code: '',
           description: parsed?.abbreviation ?? file.name,
           update_date: getTodayIsoDate(),
-          update_info: `(${getTodayIsoDate()}) Published`,
+          update_info: t('registry.defaultUpdateInfo', { date: getTodayIsoDate() }),
         },
       });
     } catch (err) {
@@ -556,9 +556,11 @@ export function RegistryStudioPage() {
       {activeRegistry && (
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 self-start">
+            <div role="tablist" className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 self-start">
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'modules'}
                 onClick={() => setActiveTab('modules')}
                 className={[
                   'min-h-10 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',
@@ -572,6 +574,8 @@ export function RegistryStudioPage() {
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'files'}
                 onClick={() => setActiveTab('files')}
                 className={[
                   'min-h-10 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',

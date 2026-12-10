@@ -41,7 +41,7 @@ export function ToastStack() {
               hasSecondaryContent ? 'items-start' : 'items-center',
               'transition-[opacity,transform,filter] duration-[var(--duration-medium)] ease-[var(--ease-smooth-out)]',
               toast.isClosing
-                ? 'opacity-0 translate-y-2 blur-[2px]'
+                ? 'opacity-0 translate-y-2 blur-[var(--blur-small)]'
                 : 'opacity-100 translate-y-0 blur-0',
               TONE_CLASSES[toast.tone],
             ].join(' ')}

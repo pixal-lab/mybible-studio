@@ -100,17 +100,16 @@ export function PlanMetadataPanel({
             </label>
             <select
               id="plan-versification"
-              value={versification}
+              value={versification === 'KJV' ? 'KJV' : 'RVR60'}
               onChange={(e) => {
                 const next = e.target.value as VersificationProfile;
                 onChangeVersification(next);
-                onChangeInfoKey('russian_numbering', next === 'RUSSIAN' ? 'true' : 'false');
+                onChangeInfoKey('russian_numbering', 'false');
               }}
               className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)]"
             >
-              <option value="RVR60">RVR60 (Español / Estándar)</option>
-              <option value="KJV">KJV (English Standard)</option>
-              <option value="RUSSIAN">Russian (Synodal / russian_numbering)</option>
+              <option value="RVR60">{t('plans.meta.versificationRvr60')}</option>
+              <option value="KJV">{t('plans.meta.versificationKjv')}</option>
             </select>
             <p className="mt-1.5 text-xs text-[var(--text-muted)]">
               {t('plans.meta.versificationHint')}
@@ -183,26 +182,6 @@ export function PlanMetadataPanel({
               placeholder="MyBible Studio"
               className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)]"
             />
-          </div>
-
-          <div className="flex items-center gap-3 pt-5">
-            <input
-              id="plan-russian-numbering"
-              type="checkbox"
-              checked={doc.info.russian_numbering === 'true'}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onChangeInfoKey('russian_numbering', checked ? 'true' : 'false');
-                onChangeVersification(checked ? 'RUSSIAN' : 'RVR60');
-              }}
-              className="size-4 rounded border-[var(--border-structural)]"
-            />
-            <label
-              htmlFor="plan-russian-numbering"
-              className="text-sm font-medium text-[var(--text-primary)]"
-            >
-              {t('plans.meta.russianNumbering')}
-            </label>
           </div>
 
           <div className="sm:col-span-2">

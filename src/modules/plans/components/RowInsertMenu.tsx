@@ -41,9 +41,17 @@ export function RowInsertMenu({
     });
   }, []);
 
+  const getMenuItems = () =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+    );
+
   useEffect(() => {
     if (!open) return;
     updatePosition();
+    const raf = window.requestAnimationFrame(() => {
+      getMenuItems()[0]?.focus();
+    });
     const handleScrollOrResize = () => updatePosition();
     const handlePointerDown = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -63,12 +71,32 @@ export function RowInsertMenu({
     document.addEventListener('mousedown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', handleScrollOrResize);
       window.removeEventListener('scroll', handleScrollOrResize, true);
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, updatePosition]);
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const enabled = getMenuItems();
+    if (enabled.length === 0) return;
+    const currentIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      enabled[(currentIdx + 1) % enabled.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      enabled[(currentIdx - 1 + enabled.length) % enabled.length]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      enabled[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      enabled[enabled.length - 1]?.focus();
+    }
+  };
 
   const label = t('plans.actions.insertHere');
 
@@ -100,6 +128,7 @@ export function RowInsertMenu({
               ref={menuRef}
               role="menu"
               aria-label={label}
+              onKeyDown={handleMenuKeyDown}
               style={{
                 position: 'fixed',
                 top: coords.top,

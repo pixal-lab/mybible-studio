@@ -193,7 +193,7 @@ export function MagicImageImportModal({
                 rows={7}
                 value={ocrText}
                 onChange={(e) => setOcrText(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] p-2.5 font-mono text-xs text-[var(--text-primary)]"
+                className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] p-2.5 font-mono text-base sm:text-xs text-[var(--text-primary)]"
               />
             </div>
 

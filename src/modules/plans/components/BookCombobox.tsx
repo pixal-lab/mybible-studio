@@ -183,6 +183,18 @@ export function BookCombobox({
     }
   };
 
+  const activeBook = flatFiltered[activeIndex];
+  const activeOptionId =
+    open && activeBook ? `${listboxId}-opt-${activeBook.bookNumber}` : undefined;
+
+  useEffect(() => {
+    if (!open || !activeOptionId) return;
+    const el = document.getElementById(activeOptionId);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open, activeOptionId]);
+
   const selectedLabel = selectedBook
     ? lang === 'en'
       ? selectedBook.longNameEn
@@ -243,6 +255,8 @@ export function BookCombobox({
                   onKeyDown={handleSearchKeyDown}
                   placeholder={t('plans.books.searchPlaceholder')}
                   aria-label={t('plans.books.searchPlaceholder')}
+                  aria-controls={listboxId}
+                  aria-activedescendant={activeOptionId}
                   className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-1.5 ps-8 pe-2.5 text-base md:text-xs text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
                 />
               </div>
@@ -275,6 +289,7 @@ export function BookCombobox({
                         return (
                           <button
                             key={book.bookNumber}
+                            id={`${listboxId}-opt-${book.bookNumber}`}
                             type="button"
                             role="option"
                             aria-selected={isSelected}

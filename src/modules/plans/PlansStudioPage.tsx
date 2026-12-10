@@ -442,7 +442,7 @@ export function PlansStudioPage() {
       <div className="no-print flex flex-col gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {t('plans.title')}
             </h1>
             <Badge tone={errorCount === 0 ? 'success' : 'danger'}>
@@ -513,7 +513,7 @@ export function PlansStudioPage() {
       <div
         role="tablist"
         aria-label={t('plans.tabs.ariaLabel')}
-        className="no-print inline-flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-1"
+        className="no-print inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1"
       >
         {(
           [
@@ -530,13 +530,15 @@ export function PlansStudioPage() {
               type="button"
               aria-selected={selected}
               onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-[var(--duration-quick)] ${
+              className={[
+                'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer',
+                'transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]',
                 selected
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
-              }`}
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
             >
-              <Icon className="size-3.5" aria-hidden="true" />
+              <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
               {t(labelKey)}
             </button>
           );

@@ -67,7 +67,11 @@ function ActiveListSwitcher({ onAction }: { onAction?: () => void }) {
     if (!activeRegistry?.data.url) return;
     await navigator.clipboard.writeText(activeRegistry.data.url);
     setCopiedUrl(true);
-    pushToast({ tone: 'success', title: t('registry.copiedUrl') });
+    pushToast({
+      tone: 'success',
+      title: t('registry.copiedUrl'),
+      description: t('registry.myBibleLinkHint'),
+    });
     window.setTimeout(() => setCopiedUrl(false), 1800);
   };
 
@@ -242,7 +246,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             ))}
           </ul>
 
-          <div className="mt-1 flex min-h-11 md:min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-[var(--text-muted)] opacity-75">
+          <div className="mt-1 flex min-h-11 md:min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-[var(--text-muted)]">
             <BookOpen className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span className="truncate">{t('app.nav.devotionsDeferred')}</span>
           </div>
@@ -266,8 +270,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="border-t border-[var(--border-structural)] pt-3">
-        <NavLink to="/tech" onClick={onNavigate} className={linkClasses}>
-          <Terminal className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <NavLink
+          to="/tech"
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            [
+              'flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-medium',
+              'transition-[background-color,color] duration-[var(--duration-quick)] ease-[var(--ease-out)]',
+              isActive
+                ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
+                : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+            ].join(' ')
+          }
+        >
+          <Terminal className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="truncate">{t('app.nav.techSpecs')}</span>
         </NavLink>
       </div>
@@ -324,8 +340,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header
-        className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 md:px-5"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className="no-print sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-[var(--border-structural)] bg-[var(--bg-surface)] px-3 py-1.5 md:px-5"
+        style={{ paddingTop: 'calc(0.375rem + env(safe-area-inset-top))' }}
       >
         <div className="flex min-w-0 items-center gap-2">
           <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -475,7 +491,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <Sun
               className={[
                 'size-4.5 transition-[opacity,transform,filter] duration-[var(--duration-fast)] ease-[cubic-bezier(0.2,0,0,1)]',
-                theme === 'dark' ? 'scale-100 opacity-100 blur-0' : 'scale-[0.25] opacity-0 blur-[4px] absolute',
+                theme === 'dark' ? 'scale-100 opacity-100 blur-0' : 'scale-[0.25] opacity-0 blur-[var(--blur-medium)] absolute',
               ].join(' ')}
               strokeWidth={1.75}
               aria-hidden="true"
@@ -483,7 +499,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <Moon
               className={[
                 'size-4.5 transition-[opacity,transform,filter] duration-[var(--duration-fast)] ease-[cubic-bezier(0.2,0,0,1)]',
-                theme === 'light' ? 'scale-100 opacity-100 blur-0' : 'scale-[0.25] opacity-0 blur-[4px] absolute',
+                theme === 'light' ? 'scale-100 opacity-100 blur-0' : 'scale-[0.25] opacity-0 blur-[var(--blur-medium)] absolute',
               ].join(' ')}
               strokeWidth={1.75}
               aria-hidden="true"
