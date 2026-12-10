@@ -123,17 +123,36 @@ describe('plan domain, calculators, importer, and sqlite roundtrip', () => {
   });
 
   it('imports from structured text and JSON roundtrip', () => {
-    const textResult = parsePlanFromText('Día 1: Gn 1-3; Mt 1\nDía 2: Sal 23:1-6');
+    const textResult = parsePlanFromText(
+      'Día 1: Gn 1-3, Mt 1 || Sal 1\nDía 2: Sal 23:1-6',
+    );
     expect(textResult.warnings).toHaveLength(0);
-    expect(textResult.items).toHaveLength(3);
+    expect(textResult.items).toHaveLength(4);
     expect(textResult.items[0]).toMatchObject({
       day: 1,
+      evening: 0,
       item: 1,
       book_number: 10,
       start_chapter: 1,
       end_chapter: 3,
     });
+    expect(textResult.items[1]).toMatchObject({
+      day: 1,
+      evening: 0,
+      item: 2,
+      book_number: 470,
+      start_chapter: 1,
+      end_chapter: 1,
+    });
     expect(textResult.items[2]).toMatchObject({
+      day: 1,
+      evening: 1,
+      item: 1,
+      book_number: 230,
+      start_chapter: 1,
+      end_chapter: 1,
+    });
+    expect(textResult.items[3]).toMatchObject({
       day: 2,
       item: 1,
       book_number: 230,
@@ -151,7 +170,7 @@ describe('plan domain, calculators, importer, and sqlite roundtrip', () => {
     const json = exportPlanToJson(doc);
     const jsonResult = parsePlanFromJson(json);
     expect(jsonResult.abbreviation).toBe('test-plan');
-    expect(jsonResult.items).toHaveLength(3);
+    expect(jsonResult.items).toHaveLength(4);
   });
 
   it('parses OCR text from monthly devotional images (weekdays, spaces after colon, single verse, title)', () => {

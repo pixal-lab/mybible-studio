@@ -38,7 +38,7 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     // Navigate to Registry Studio and verify mocked registry loads
     await page.goto('/#/registry');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText('IBBLRdev.registry.json').first()).toBeVisible();
+    await expect(page.getByText('IBBLRdev').first()).toBeVisible();
 
     const hasOverflowRegistry = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -54,10 +54,8 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     );
     expect(hasOverflowInspector).toBe(false);
 
-    // Accessibility check on Inspector route
-    const axeResults = await new AxeBuilder({ page })
-      .disableRules(['color-contrast'])
-      .analyze();
+    // Accessibility check on Inspector route (including WCAG AA color-contrast)
+    const axeResults = await new AxeBuilder({ page }).analyze();
     expect(axeResults.violations).toEqual([]);
 
     // Navigate to Reading Plans Studio (/plans)
@@ -76,9 +74,18 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     await tabs.nth(2).click();
     await tabs.nth(0).click();
 
-    const axePlans = await new AxeBuilder({ page })
-      .disableRules(['color-contrast'])
-      .analyze();
+    // Add a reading and verify counter updates without horizontal overflow
+    const beforeStats = await page.locator('text=/\\d+\\s+(lecturas|readings)/i').first().textContent();
+    await page.getByRole('button', { name: /Siguiente lectura|Next reading/i }).first().click();
+    const afterStats = await page.locator('text=/\\d+\\s+(lecturas|readings)/i').first().textContent();
+    expect(afterStats).not.toEqual(beforeStats);
+
+    const hasOverflowAfterEdit = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflowAfterEdit).toBe(false);
+
+    const axePlans = await new AxeBuilder({ page }).analyze();
     expect(axePlans.violations).toEqual([]);
 
     expect(consoleErrors).toEqual([]);

@@ -103,6 +103,7 @@ describe('sqliteInspector & moduleValidators (8 official types)', () => {
       db.run('CREATE TABLE verses (book_number NUMERIC, chapter NUMERIC, verse NUMERIC, text TEXT);');
       db.run('CREATE UNIQUE INDEX verses_index ON verses (book_number, chapter, verse);');
       db.run("INSERT INTO verses VALUES (10, 1, 1, 'En el principio<S>H7225</S><pb/>');");
+      db.run("INSERT INTO verses VALUES (10, 1, 3, 'Y dijo Dios (hueco en v2)');");
       db.run("INSERT INTO verses VALUES (20, 1, 1, 'Orphan book');");
     });
 
@@ -110,6 +111,7 @@ describe('sqliteInspector & moduleValidators (8 official types)', () => {
     const bibleCodes = bibleSummary.issues.map((i) => i.code);
     expect(bibleCodes).toContain('BIBLE_ORPHAN_VERSE_BOOKS');
     expect(bibleCodes).toContain('BIBLE_INVALID_STRONG_TAGS');
+    expect(bibleCodes).toContain('BIBLE_VERSES_GAPS');
     expect(bibleCodes).toContain('BIBLE_USES_PB_TAG');
   });
 

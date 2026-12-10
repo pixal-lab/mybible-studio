@@ -10,4 +10,6 @@ coverage/
 Thumbs.db
 Documentacion Oficial/
 Guia de diseño/
+debug.log
+test-results/
 

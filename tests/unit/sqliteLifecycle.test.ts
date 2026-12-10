@@ -3,13 +3,13 @@ import initSqlJs from 'sql.js';
 import { describe, expect, it } from 'vitest';
 
 describe('sql.js lifecycle', () => {
-  it('opens, queries, exports, and closes cleanly across 25 cycles without error', async () => {
+  it('opens, queries, exports, and closes cleanly across 100 cycles without error', async () => {
     const wasmPath = path.resolve(process.cwd(), 'node_modules/sql.js/dist/sql-wasm.wasm');
     const SQL = await initSqlJs({
       locateFile: () => wasmPath,
     });
 
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 100; i++) {
       const db = new SQL.Database();
       try {
         db.run('CREATE TABLE info (name TEXT, value TEXT);');
