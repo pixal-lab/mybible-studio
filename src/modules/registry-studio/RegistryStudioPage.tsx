@@ -5,6 +5,7 @@ import {
   Edit3,
   Folder,
   FolderPlus,
+  Layers,
   Loader2,
   Plus,
   RefreshCw,
@@ -368,8 +369,9 @@ export function RegistryStudioPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
+      {/* Header */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {t('app.nav.registry')}
@@ -414,14 +416,26 @@ export function RegistryStudioPage() {
               )
             )}
           </div>
-          {!activeRegistry && (
-            <p className="max-w-[65ch] text-sm sm:text-base text-[var(--text-secondary)]">
-              {t('registry.subtitle')}
-            </p>
+          {activeRegistry && (
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>
+                <strong className="text-[var(--text-primary)]">
+                  {activeRegistry.data.description || activeRegistry.data.file_name}
+                </strong>
+              </span>
+              <span>·</span>
+              <span className="font-mono">{activeRegistry.data.file_name}</span>
+              <span>·</span>
+              <span>
+                {t('app.workspace.activeSummaryModules', {
+                  count: activeRegistry.data.modules.length,
+                })}
+              </span>
+            </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void filesQuery.refetch()}
@@ -556,21 +570,25 @@ export function RegistryStudioPage() {
       {activeRegistry && (
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div role="tablist" className="inline-flex rounded-xl bg-[var(--bg-subtle)] p-1 self-start">
+            <div
+              role="tablist"
+              className="inline-flex max-w-full overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1 self-start"
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'modules'}
                 onClick={() => setActiveTab('modules')}
                 className={[
-                  'min-h-10 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',
+                  'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',
                   'transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]',
                   activeTab === 'modules'
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
-                {t('registry.modulesTab', { count: activeRegistry.data.modules.length })}
+                <Layers className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t('registry.modulesTab', { count: activeRegistry.data.modules.length })}</span>
               </button>
               <button
                 type="button"
@@ -578,14 +596,15 @@ export function RegistryStudioPage() {
                 aria-selected={activeTab === 'files'}
                 onClick={() => setActiveTab('files')}
                 className={[
-                  'min-h-10 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',
+                  'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium cursor-pointer tabular-nums',
                   'transition-[background-color,color,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)]',
                   activeTab === 'files'
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                 ].join(' ')}
               >
-                {t('registry.cloudFilesTab', { count: folderModuleFiles.length })}
+                <Folder className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t('registry.cloudFilesTab', { count: folderModuleFiles.length })}</span>
               </button>
             </div>
 

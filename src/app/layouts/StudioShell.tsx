@@ -247,11 +247,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               </li>
             ))}
           </ul>
-
-          <div className="mt-1 flex min-h-11 md:min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-[var(--text-muted)]">
-            <BookOpen className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate">{t('app.nav.devotionsDeferred')}</span>
-          </div>
         </div>
 
         <div>

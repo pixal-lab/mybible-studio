@@ -21,6 +21,7 @@ interface BookComboboxProps {
   ariaLabel: string;
   onChange: (bookNumber: number) => void;
   className?: string;
+  usePortal?: boolean;
 }
 
 const ALL_BOOKS: readonly BibleBookSpec[] = PROTOCANONICAL_BOOKS;
@@ -39,6 +40,7 @@ export function BookCombobox({
   ariaLabel,
   onChange,
   className = '',
+  usePortal = true,
 }: BookComboboxProps) {
   const { t } = useTranslation();
   const listboxId = useId();
@@ -201,8 +203,120 @@ export function BookCombobox({
       : selectedBook.longNameEs
     : '';
 
+  const popoverContent = open ? (
+    <div
+      ref={popoverRef}
+      style={
+        usePortal
+          ? {
+              position: 'fixed',
+              top: coords.top,
+              left: coords.left,
+              width: coords.width,
+              transform: coords.openUp ? 'translateY(-100%)' : undefined,
+              zIndex: 80,
+            }
+          : {
+              position: 'absolute',
+              top: 'calc(100% + 4px)',
+              left: 0,
+              width: '100%',
+              minWidth: 232,
+              zIndex: 80,
+            }
+      }
+      className="rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-elevated)]"
+    >
+      <div className="relative mb-1.5">
+        <Search
+          className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <input
+          ref={searchInputRef}
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIndex(0);
+          }}
+          onKeyDown={handleSearchKeyDown}
+          placeholder={t('plans.books.searchPlaceholder')}
+          aria-label={t('plans.books.searchPlaceholder')}
+          aria-controls={listboxId}
+          aria-activedescendant={activeOptionId}
+          className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-1.5 ps-8 pe-2.5 text-base md:text-xs text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
+        />
+      </div>
+
+      <div
+        id={listboxId}
+        role="listbox"
+        aria-label={ariaLabel}
+        className="max-h-60 overflow-y-auto space-y-1"
+      >
+        {groupedSections.length === 0 ? (
+          <p className="px-2.5 py-3 text-center text-xs text-[var(--text-muted)]">
+            {t('plans.books.noResults')}
+          </p>
+        ) : (
+          groupedSections.map((section) => (
+            <div key={section.key}>
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {section.label}
+              </div>
+              {section.books.map((book) => {
+                const isSelected = book.bookNumber === value;
+                const flatIdx = flatFiltered.findIndex((b) => b.bookNumber === book.bookNumber);
+                const isActive = flatIdx === activeIndex;
+                const label = lang === 'en' ? book.longNameEn : book.longNameEs;
+                const shortLabel = lang === 'en' ? book.shortNameEn : book.shortNameEs;
+
+                return (
+                  <button
+                    key={book.bookNumber}
+                    id={`${listboxId}-opt-${book.bookNumber}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => {
+                      if (flatIdx >= 0) setActiveIndex(flatIdx);
+                    }}
+                    onClick={() => handleSelect(book.bookNumber)}
+                    className={`flex min-h-10 md:min-h-7 w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-start text-sm md:text-xs transition-colors duration-[var(--duration-micro)] ${
+                      isSelected
+                        ? 'bg-[var(--accent-subtle)] font-semibold text-[var(--accent-primary)]'
+                        : isActive
+                          ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <span className="truncate">{label}</span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                        {shortLabel}
+                      </span>
+                      {isSelected ? (
+                        <Check
+                          className="size-3.5 text-[var(--accent-primary)]"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  ) : null;
+
   return (
-    <>
+    <div className="relative">
       <button
         ref={triggerRef}
         type="button"
@@ -224,111 +338,9 @@ export function BookCombobox({
         />
       </button>
 
-      {open && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              ref={popoverRef}
-              style={{
-                position: 'fixed',
-                top: coords.top,
-                left: coords.left,
-                width: coords.width,
-                transform: coords.openUp ? 'translateY(-100%)' : undefined,
-                zIndex: 80,
-              }}
-              className="rounded-xl bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-elevated)]"
-            >
-              <div className="relative mb-1.5">
-                <Search
-                  className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActiveIndex(0);
-                  }}
-                  onKeyDown={handleSearchKeyDown}
-                  placeholder={t('plans.books.searchPlaceholder')}
-                  aria-label={t('plans.books.searchPlaceholder')}
-                  aria-controls={listboxId}
-                  aria-activedescendant={activeOptionId}
-                  className="w-full rounded-lg border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-1.5 ps-8 pe-2.5 text-base md:text-xs text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]"
-                />
-              </div>
-
-              <div
-                id={listboxId}
-                role="listbox"
-                aria-label={ariaLabel}
-                className="max-h-60 overflow-y-auto space-y-1"
-              >
-                {groupedSections.length === 0 ? (
-                  <p className="px-2.5 py-3 text-center text-xs text-[var(--text-muted)]">
-                    {t('plans.books.noResults')}
-                  </p>
-                ) : (
-                  groupedSections.map((section) => (
-                    <div key={section.key}>
-                      <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                        {section.label}
-                      </div>
-                      {section.books.map((book) => {
-                        const isSelected = book.bookNumber === value;
-                        const flatIdx = flatFiltered.findIndex(
-                          (b) => b.bookNumber === book.bookNumber,
-                        );
-                        const isActive = flatIdx === activeIndex;
-                        const label = lang === 'en' ? book.longNameEn : book.longNameEs;
-                        const shortLabel = lang === 'en' ? book.shortNameEn : book.shortNameEs;
-
-                        return (
-                          <button
-                            key={book.bookNumber}
-                            id={`${listboxId}-opt-${book.bookNumber}`}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            onMouseEnter={() => {
-                              if (flatIdx >= 0) setActiveIndex(flatIdx);
-                            }}
-                            onClick={() => handleSelect(book.bookNumber)}
-                            className={`flex min-h-10 md:min-h-7 w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-start text-sm md:text-xs transition-colors duration-[var(--duration-micro)] ${
-                              isSelected
-                                ? 'bg-[var(--accent-subtle)] font-semibold text-[var(--accent-primary)]'
-                                : isActive
-                                  ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-                                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                            }`}
-                          >
-                            <span className="truncate">{label}</span>
-                            <span className="flex items-center gap-1.5 shrink-0">
-                              <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                                {shortLabel}
-                              </span>
-                              {isSelected ? (
-                                <Check
-                                  className="size-3.5 text-[var(--accent-primary)]"
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
-    </>
+      {usePortal && typeof document !== 'undefined'
+        ? popoverContent && createPortal(popoverContent, document.body)
+        : popoverContent}
+    </div>
   );
 }

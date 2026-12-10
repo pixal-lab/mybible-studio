@@ -43,6 +43,10 @@ import {
 } from '@/domain/mybible/planSchema';
 import type { VersificationProfile } from '@/domain/mybible/versification';
 import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
+import {
+  loadModuleDraft,
+  saveModuleDraft,
+} from '@/infrastructure/persistence/moduleDrafts';
 import { PlanCalendarPreview } from '@/modules/plans/components/PlanCalendarPreview';
 import { MagicImageImportModal } from '@/modules/plans/components/MagicImageImportModal';
 import { PlanItemsEditor } from '@/modules/plans/components/PlanItemsEditor';
@@ -93,6 +97,7 @@ export function PlansStudioPage() {
   const [versification, setVersification] = useState<VersificationProfile>('RVR60');
   const [activeTab, setActiveTab] = useState<PlansTab>('items');
   const [loadingPlan, setLoadingPlan] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
   const [autoBalanceOpen, setAutoBalanceOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -138,11 +143,47 @@ export function PlansStudioPage() {
   );
 
   useEffect(() => {
-    if (!pendingPlan) return;
-    const payload = pendingPlan;
-    setPendingPlan(null);
-    void loadBytesIntoEditor(payload.fileName, payload.bytes);
+    let cancelled = false;
+    if (pendingPlan) {
+      const payload = pendingPlan;
+      setPendingPlan(null);
+      void loadBytesIntoEditor(payload.fileName, payload.bytes).finally(() => {
+        if (!cancelled) setDraftHydrated(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void loadModuleDraft<PlanDocument>('plan', 'current')
+      .then((draft) => {
+        if (cancelled || !draft?.payload) return;
+        setDoc(draft.payload);
+        setVersification(getVersificationProfileFromInfo(draft.payload.info));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDraftHydrated(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [pendingPlan, setPendingPlan, loadBytesIntoEditor]);
+
+  // Debounced autosave draft to IndexedDB
+  useEffect(() => {
+    if (!draftHydrated) return;
+    const timer = window.setTimeout(() => {
+      void saveModuleDraft(
+        'plan',
+        'current',
+        doc.info.description || doc.abbreviation,
+        doc,
+      ).catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [doc, draftHydrated]);
 
   const handleLocalFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -429,7 +470,7 @@ export function PlansStudioPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <input
         ref={fileInputRef}
         type="file"
@@ -441,7 +482,7 @@ export function PlansStudioPage() {
       {/* Header */}
       <div className="no-print flex flex-col gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {t('plans.title')}
             </h1>
@@ -482,7 +523,7 @@ export function PlansStudioPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <ActionMenu
             label={t('plans.actions.fileMenu')}
             icon={<FolderOpen className="size-4" aria-hidden="true" />}
