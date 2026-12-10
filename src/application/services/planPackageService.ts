@@ -1,18 +1,17 @@
+import {
+  packageSqliteModule,
+  type CompiledModulePackage,
+} from '@/application/services/modulePackageService';
 import { parseModuleFileName } from '@/domain/mybible/moduleTypes';
 import {
   isValidPlanAbbreviation,
   normalizePlanItemsOrder,
   type PlanDocument,
 } from '@/domain/mybible/planSchema';
-import { createUtf8Zip, extractZipEntries } from '@/infrastructure/archive/zipService';
+import { extractZipEntries } from '@/infrastructure/archive/zipService';
 import { ensureSqliteWorkerReady } from '@/infrastructure/sqlite/sqliteWorkerClient';
 
-export interface CompiledPlanPackage {
-  sqliteFileName: string;
-  sqliteBytes: Uint8Array;
-  zipFileName: string;
-  zipBytes: Uint8Array;
-}
+export type CompiledPlanPackage = CompiledModulePackage;
 
 export async function loadPlanFromBytes(
   fileName: string,
@@ -48,9 +47,7 @@ export async function loadPlanFromBytes(
   };
 }
 
-export async function compilePlanPackage(
-  doc: PlanDocument,
-): Promise<CompiledPlanPackage> {
+export async function compilePlanSqliteBytes(doc: PlanDocument): Promise<Uint8Array> {
   const trimmedAbbr = doc.abbreviation.trim();
   if (!isValidPlanAbbreviation(trimmedAbbr)) {
     throw new Error('INVALID_PLAN_ABBREVIATION');
@@ -59,7 +56,7 @@ export async function compilePlanPackage(
   const normalizedItems = normalizePlanItemsOrder(doc.items);
   const worker = await ensureSqliteWorkerReady();
 
-  const sqliteBytes = await worker.compilePlanDatabase({
+  return worker.compilePlanDatabase({
     info: doc.info,
     items: normalizedItems.map((row) => ({
       day: row.day,
@@ -72,15 +69,12 @@ export async function compilePlanPackage(
       end_verse: row.end_verse,
     })),
   });
+}
 
-  const sqliteFileName = `${trimmedAbbr}.plan.SQLite3`;
-  const zipFileName = `${trimmedAbbr}.plan.zip`;
-  const zipBytes = createUtf8Zip([{ name: sqliteFileName, data: sqliteBytes }]);
-
-  return {
-    sqliteFileName,
-    sqliteBytes,
-    zipFileName,
-    zipBytes,
-  };
+export async function compilePlanPackage(
+  doc: PlanDocument,
+): Promise<CompiledPlanPackage> {
+  const trimmedAbbr = doc.abbreviation.trim();
+  const sqliteBytes = await compilePlanSqliteBytes(doc);
+  return packageSqliteModule(trimmedAbbr, '.plan', sqliteBytes);
 }

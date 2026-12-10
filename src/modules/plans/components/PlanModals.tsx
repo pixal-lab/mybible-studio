@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { publishModuleToRegistry } from '@/application/services/modulePackageService';
 import { compilePlanPackage } from '@/application/services/planPackageService';
 import { dropboxClient } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
@@ -31,15 +32,8 @@ import {
   type PlanDocument,
   type PlanReadingItem,
 } from '@/domain/mybible/planSchema';
-import {
-  getRegistryParentFolder,
-  getTodayIsoDate,
-  joinDropboxPath,
-} from '@/domain/mybible/registryHelpers';
-import { ExtraModuleRegistrySchema } from '@/domain/mybible/registrySchema';
 import type { VersificationProfile } from '@/domain/mybible/versification';
 import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
-import { saveRegistrySnapshot } from '@/infrastructure/persistence/registrySnapshots';
 import { useStorageErrorMessage } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
 import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
@@ -516,87 +510,42 @@ export function PublishPlanPipelineModal({
     setRunning(true);
     setCompleted(false);
     setErrorMessage(null);
-    let currentStep: PipelineStepId = 'validate';
 
     try {
-      // 1. Validate
-      currentStep = 'validate';
-      setStep('validate', 'active');
-      const validation = validatePlanDocument(doc, versification);
-      if (!validation.valid) {
-        throw new Error(t('plans.publish.validationFailed'));
-      }
-      setStep('validate', 'done');
-
-      // 2 & 3. Compile SQLite & ZIP
-      currentStep = 'sqlite';
-      setStep('sqlite', 'active');
-      const compiled = await compilePlanPackage(doc);
-      setStep('sqlite', 'done');
-      currentStep = 'zip';
-      setStep('zip', 'done');
-
-      // 4. Upload to Dropbox
-      currentStep = 'upload';
-      setStep('upload', 'active');
-      const parentFolder = getRegistryParentFolder(activeRegistry.path);
-      const targetPath = joinDropboxPath(parentFolder, compiled.zipFileName);
-      await dropboxClient.uploadBinaryFile(targetPath, compiled.zipBytes, { mode: 'overwrite' });
-      const downloadUrl = await dropboxClient.getOrCreateDirectLink(targetPath);
-      setStep('upload', 'done');
-
-      // 5. Update active registry with optimistic rev
-      currentStep = 'registry';
-      setStep('registry', 'active');
       const description =
-        doc.info.description?.trim() || doc.info.description_es?.trim() || compiled.zipFileName;
-      const newEntry = {
-        download_url: downloadUrl,
-        file_name: compiled.zipFileName,
-        language_code: '',
+        doc.info.description?.trim() || doc.info.description_es?.trim() || `${doc.abbreviation}.plan.zip`;
+
+      const result = await publishModuleToRegistry({
+        moduleType: 'plan',
+        abbreviation: doc.abbreviation,
         description,
-        update_date: getTodayIsoDate(),
-        update_info: updateInfo.trim(),
-      };
-
-      const existingIdx = activeRegistry.data.modules.findIndex(
-        (m) => m.file_name.toLowerCase() === compiled.zipFileName.toLowerCase(),
-      );
-      const nextModules = [...activeRegistry.data.modules];
-      if (existingIdx >= 0) {
-        nextModules[existingIdx] = newEntry;
-      } else {
-        nextModules.push(newEntry);
-      }
-
-      const nextRegistryData = ExtraModuleRegistrySchema.parse({
-        ...activeRegistry.data,
-        modules: nextModules,
-      });
-
-      const serializedRegistry = JSON.stringify(nextRegistryData, null, 2);
-      await saveRegistrySnapshot(activeRegistry.path, activeRegistry.rev, serializedRegistry);
-      const saved = await dropboxClient.uploadTextFile(activeRegistry.path, serializedRegistry, {
-        mode: 'update',
-        rev: activeRegistry.rev,
+        updateInfo,
+        activeRegistry,
+        storage: dropboxClient,
+        validate: () => {
+          const validation = validatePlanDocument(doc, versification);
+          if (!validation.valid) {
+            throw new Error(t('plans.publish.validationFailed'));
+          }
+        },
+        compileSqlite: async () => (await compilePlanPackage(doc)).sqliteBytes,
+        onStepChange: setStep,
       });
 
       setActiveRegistry({
         path: activeRegistry.path,
-        rev: saved.rev,
-        data: nextRegistryData,
+        rev: result.newRev,
+        data: result.updatedRegistryData,
         isDirty: false,
       });
-      setStep('registry', 'done');
       setCompleted(true);
 
       pushToast({
         tone: 'success',
         title: t('plans.publish.successTitle'),
-        description: compiled.zipFileName,
+        description: result.compiled.zipFileName,
       });
     } catch (err) {
-      setStep(currentStep, 'error');
       setErrorMessage(formatError(err));
     } finally {
       setRunning(false);

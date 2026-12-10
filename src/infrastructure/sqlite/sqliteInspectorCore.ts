@@ -192,3 +192,39 @@ export function inspectSqliteWithInstance(
     db.close();
   }
 }
+
+/**
+ * Updates the `info` table inside an existing MyBible `.SQLite3` binary while
+ * preserving every other table, index, and row intact.
+ */
+export function updateSqliteInfoTableWithInstance(
+  SQL: SqlJsStatic,
+  bytes: Uint8Array,
+  nextInfo: Record<string, string>,
+): Uint8Array {
+  const db = new SQL.Database(bytes);
+  try {
+    db.run('BEGIN TRANSACTION;');
+    try {
+      db.run('CREATE TABLE IF NOT EXISTS info (name TEXT, value TEXT);');
+      db.run('DELETE FROM info;');
+      const stmt = db.prepare('INSERT INTO info (name, value) VALUES (?, ?);');
+      try {
+        for (const [key, value] of Object.entries(nextInfo)) {
+          const trimmedKey = key.trim();
+          if (!trimmedKey) continue;
+          stmt.run([trimmedKey, value]);
+        }
+      } finally {
+        stmt.free();
+      }
+      db.run('COMMIT;');
+    } catch (err) {
+      db.run('ROLLBACK;');
+      throw err;
+    }
+    return db.export();
+  } finally {
+    db.close();
+  }
+}

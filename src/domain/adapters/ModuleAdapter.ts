@@ -71,6 +71,7 @@ export interface ModuleInspectionSummary {
 export interface ModuleAdapter<TModel = unknown> {
   readonly type: MyBibleModuleType;
   readonly suffix: string;
+  readonly routePath?: string;
   readonly supportsLanguageCodeInRegistry: boolean;
   readonly capabilities: {
     readonly inspect: boolean;
@@ -80,4 +81,6 @@ export interface ModuleAdapter<TModel = unknown> {
   };
   validateSummary(summary: ModuleInspectionSummary): ValidationIssue[];
   createEmptyModel?(): TModel;
+  compileToSqlite?(model: TModel): Promise<Uint8Array>;
+  parseFromSqlite?(fileName: string, bytes: Uint8Array): Promise<TModel>;
 }
