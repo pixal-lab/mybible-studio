@@ -10,6 +10,7 @@
       "registry": "List Modules",
       "inspector": "Module Inspector",
       "readingPlans": "Reading Plans",
+      "devotions": "Daily Devotions",
       "devotionsDeferred": "Daily Devotions (coming soon)",
       "techSpecs": "System Diagnostics",
       "openMenu": "Open navigation menu",
@@ -315,6 +316,7 @@
     },
     "actions": {
       "openInPlanEditor": "Open in Plan Editor",
+      "openInDevotionsEditor": "Open in Devotions Studio",
       "packageZip": "Download .zip",
       "publishToRegistry": "Add to a list",
       "uploadToDropbox": "Upload .zip to registry folder",
@@ -351,6 +353,16 @@
     },
     "bundleEntriesTitle": "Files inside bundle",
     "technicalDetails": "Show technical codes",
+    "infoEditor": {
+      "edit": "Edit info table",
+      "save": "Save & re-inspect",
+      "cancel": "Cancel",
+      "addKey": "Add key",
+      "keyPlaceholder": "key (e.g. origin)",
+      "valuePlaceholder": "Value...",
+      "remove": "Remove key",
+      "savedToast": "Info table updated; you can now download or publish the module."
+    },
     "issues": {
       "missingInfoTable": "Missing required 'info' table.",
       "invalidInfoKeyName": "Legacy 'name' key found in 'info'; module abbreviation must live only in the filename.",
@@ -578,6 +590,103 @@
       "invalidEndVerse": "Invalid end verse.",
       "endVerseOutOfRange": "Verse {{verse}} exceeds {{max}} in ch. {{chapter}}.",
       "verseOrderError": "End verse is less than start verse."
+    }
+  },
+  "devotions": {
+    "title": "Daily Devotions",
+    "subtitle": "Author, edit, and preview .devotions modules with HTML fragments, Bible links, and Day/Night themes.",
+    "summaryBadge": "{{days}} day(s) · {{fragments}} fragment(s)",
+    "tabs": {
+      "editor": "Daily editor",
+      "fragments": "Fragments (INCLUDE)",
+      "metadata": "Metadata"
+    },
+    "actions": {
+      "new": "New",
+      "openFile": "Open file",
+      "openDropbox": "Open from Dropbox",
+      "import": "Import",
+      "downloadZip": "Download .zip",
+      "publishOneClick": "1-Click Publish",
+      "duplicateDay": "Duplicate day"
+    },
+    "daysList": {
+      "title": "Devotion days",
+      "addDay": "Add day",
+      "searchPlaceholder": "Search day or text...",
+      "dayLabel": "Day {{day}}",
+      "emptySnippet": "(empty)"
+    },
+    "editor": {
+      "hasIssues": "Has warnings",
+      "insertBibleLink": "Bible B:",
+      "htmlInputLabel": "Devotion partial HTML"
+    },
+    "preview": {
+      "title": "Sanitized Live Preview (DOMPurify)",
+      "dayMode": "Day",
+      "nightMode": "Night"
+    },
+    "fragments": {
+      "title": "Reusable fragments (content_fragments)",
+      "subtitle": "Define reusable HTML blocks and insert them via <!-- INCLUDE(id) -->.",
+      "add": "New fragment",
+      "empty": "No fragments yet. Add one when you need shared headers or styles.",
+      "idLabel": "Fragment ID (no parentheses)",
+      "invalidId": "ID is required and cannot contain '(' or ')' parentheses.",
+      "insertInclude": "Insert INCLUDE",
+      "htmlLabel": "Fragment HTML content"
+    },
+    "meta": {
+      "abbreviation": "Short filename (abbreviation)",
+      "suggestAbbr": "Suggest from title",
+      "abbreviationHint": "Generated file: {{fileName}}",
+      "language": "Module language (language / language_code)",
+      "languageHint": "2-letter ISO code (e.g. es, en). Required in registry for devotions.",
+      "description": "Devotions title (description)",
+      "origin": "Author / Origin (origin)",
+      "detailedInfo": "Detailed description (partial HTML)",
+      "historyOfChanges": "History of changes (history_of_changes)",
+      "appendToday": "Append today's date",
+      "htmlStyle": "CSS styles (html_style)",
+      "hyperlinkLanguages": "Hyperlink languages (hyperlink_languages)"
+    },
+    "bibleLinkModal": {
+      "title": "Insert Bible link (B:)",
+      "description": "Generate a native MyBible hyperlink using the canonical book catalog.",
+      "chapter": "Chapter",
+      "verseStart": "Start verse",
+      "verseEnd": "End verse",
+      "linkText": "Visible link text",
+      "insert": "Insert link"
+    },
+    "importModal": {
+      "title": "Import devotions",
+      "description": "Paste structured day-by-day text or a JSON document with entries/fragments.",
+      "modeText": "Structured text",
+      "modeJson": "JSON",
+      "textPlaceholder": "Day 1: Beginning\nOpening thought...\n\nDay 2: Hope\nDay 2 content...",
+      "previewCount": "{{count}} day(s) detected and ready to import.",
+      "emptyPreview": "Paste valid content to preview.",
+      "apply": "Import ({{count}})"
+    },
+    "publish": {
+      "title": "Publish Devotions to Dropbox (1-Click)",
+      "description": "Compiles .devotions.SQLite3, packages .devotions.zip, uploads to Dropbox, and updates '{{registry}}'.",
+      "validationFailed": "Devotions module has validation errors. Check metadata or HTML tags.",
+      "successTitle": "Devotions published to Dropbox",
+      "steps": {
+        "validate": "Validate metadata, days, and partial HTML",
+        "sqlite": "Compile .devotions.SQLite3 (Worker)",
+        "zip": "Package .devotions.zip (UTF-8 DEFLATE)",
+        "upload": "Upload to Dropbox & obtain direct link",
+        "registry": "Update entry in .registry.json (rev)"
+      }
+    },
+    "toasts": {
+      "loaded": "Devotions loaded: {{name}}",
+      "imported": "Imported {{count}} day(s).",
+      "downloaded": "Package downloaded: {{name}}"
     }
   }
 }

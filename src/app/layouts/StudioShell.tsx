@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+  BookHeart,
   BookOpen,
   CalendarRange,
   Check,
@@ -44,6 +45,7 @@ interface NavItemConfig {
 const LIST_ENV_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/registry', labelKey: 'app.nav.registry', icon: FolderSync },
   { to: '/plans', labelKey: 'app.nav.readingPlans', icon: CalendarRange },
+  { to: '/devotions', labelKey: 'app.nav.devotions', icon: BookHeart },
 ];
 
 const GENERAL_NAV_ITEMS: readonly NavItemConfig[] = [

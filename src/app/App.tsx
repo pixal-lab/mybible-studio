@@ -29,6 +29,12 @@ const PlansStudioPage = lazy(() =>
   })),
 );
 
+const DevotionsStudioPage = lazy(() =>
+  import('@/modules/devotions/DevotionsStudioPage').then((m) => ({
+    default: m.DevotionsStudioPage,
+  })),
+);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -58,6 +64,7 @@ export function App() {
               <Route path="/registry" element={<RegistryStudioPage />} />
               <Route path="/inspector" element={<InspectorPage />} />
               <Route path="/plans" element={<PlansStudioPage />} />
+              <Route path="/devotions" element={<DevotionsStudioPage />} />
               <Route path="/tech" element={<TechSpecsPage />} />
               <Route path="/auth/complete" element={<AuthCompletePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

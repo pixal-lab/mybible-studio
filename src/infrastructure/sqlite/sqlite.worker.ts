@@ -3,8 +3,15 @@ import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import {
   inspectSqliteWithInstance,
+  updateSqliteInfoTableWithInstance,
   type SqliteInspectionRaw,
 } from '@/infrastructure/sqlite/sqliteInspectorCore';
+import {
+  compileDevotionsSqliteWithInstance,
+  readDevotionsSqliteWithInstance,
+  type CompileDevotionsSqliteInput,
+  type RawDevotionsSqliteData,
+} from '@/infrastructure/sqlite/devotionsSqliteCore';
 import {
   compilePlanSqliteWithInstance,
   readPlanSqliteWithInstance,
@@ -64,6 +71,24 @@ const sqliteWorkerApi = {
   async compilePlanDatabase(input: CompilePlanSqliteInput): Promise<Uint8Array> {
     const SQL = await getSqlInstance();
     return compilePlanSqliteWithInstance(SQL, input);
+  },
+
+  async readDevotionsDatabase(bytes: Uint8Array): Promise<RawDevotionsSqliteData> {
+    const SQL = await getSqlInstance();
+    return readDevotionsSqliteWithInstance(SQL, bytes);
+  },
+
+  async compileDevotionsDatabase(input: CompileDevotionsSqliteInput): Promise<Uint8Array> {
+    const SQL = await getSqlInstance();
+    return compileDevotionsSqliteWithInstance(SQL, input);
+  },
+
+  async updateInfoTable(
+    bytes: Uint8Array,
+    nextInfo: Record<string, string>,
+  ): Promise<Uint8Array> {
+    const SQL = await getSqlInstance();
+    return updateSqliteInfoTableWithInstance(SQL, bytes, nextInfo);
   },
 };
 

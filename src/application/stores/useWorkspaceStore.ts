@@ -21,6 +21,8 @@ export interface PendingPlanPayload {
   dropboxPath?: string;
 }
 
+export type PendingDevotionsPayload = PendingPlanPayload;
+
 type SetActiveRegistryInput =
   | (Omit<ActiveRegistryState, 'editVersion'> & { editVersion?: number })
   | null;
@@ -29,6 +31,7 @@ interface WorkspaceState {
   activeRegistry: ActiveRegistryState | null;
   pendingInspector: PendingInspectorPayload | null;
   pendingPlan: PendingPlanPayload | null;
+  pendingDevotions: PendingDevotionsPayload | null;
   registrySwitcherOpen: boolean;
   createRegistryOpen: boolean;
   listSettingsOpen: boolean;
@@ -41,6 +44,7 @@ interface WorkspaceState {
   markRegistrySaved: (rev: string, savedVersion: number) => void;
   setPendingInspector: (payload: PendingInspectorPayload | null) => void;
   setPendingPlan: (payload: PendingPlanPayload | null) => void;
+  setPendingDevotions: (payload: PendingDevotionsPayload | null) => void;
   setRegistrySwitcherOpen: (open: boolean) => void;
   setCreateRegistryOpen: (open: boolean) => void;
   setListSettingsOpen: (open: boolean) => void;
@@ -57,6 +61,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   activeRegistry: null,
   pendingInspector: null,
   pendingPlan: null,
+  pendingDevotions: null,
   registrySwitcherOpen: false,
   createRegistryOpen: false,
   listSettingsOpen: false,
@@ -127,6 +132,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   setPendingInspector: (payload) => set({ pendingInspector: payload }),
   setPendingPlan: (payload) => set({ pendingPlan: payload }),
+  setPendingDevotions: (payload) => set({ pendingDevotions: payload }),
   setRegistrySwitcherOpen: (open) => set({ registrySwitcherOpen: open }),
   setCreateRegistryOpen: (open) => set({ createRegistryOpen: open }),
   setListSettingsOpen: (open) => set({ listSettingsOpen: open }),

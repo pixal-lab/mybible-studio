@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Archive,
+  BookHeart,
   CalendarRange,
   CheckCircle2,
   Cloud,
@@ -11,7 +12,12 @@ import {
   FileUp,
   Info,
   Loader2,
+  Pencil,
+  Plus,
+  Save,
   Search,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,8 +35,9 @@ import {
 } from '@/domain/mybible/registryHelpers';
 import { ExtraModuleRegistrySchema } from '@/domain/mybible/registrySchema';
 import type { CloudFileEntry } from '@/domain/ports/CloudStoragePort';
-import { createUtf8Zip } from '@/infrastructure/archive/zipService';
+import { createUtf8Zip, extractZipEntries } from '@/infrastructure/archive/zipService';
 import { saveRegistrySnapshot } from '@/infrastructure/persistence/registrySnapshots';
+import { ensureSqliteWorkerReady } from '@/infrastructure/sqlite/sqliteWorkerClient';
 import {
   DropboxModulePickerModal,
   PublishToRegistryModal,
@@ -84,6 +91,7 @@ export function InspectorPage() {
   const pendingInspector = useWorkspaceStore((s) => s.pendingInspector);
   const setPendingInspector = useWorkspaceStore((s) => s.setPendingInspector);
   const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
+  const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -99,6 +107,9 @@ export function InspectorPage() {
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<InspectorTab>('validation');
   const [infoSearch, setInfoSearch] = useState('');
+  const [isEditingInfo, setIsEditingInfo] = useState(false);
+  const [isSavingInfo, setIsSavingInfo] = useState(false);
+  const [draftInfoEntries, setDraftInfoEntries] = useState<Array<{ key: string; value: string }>>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [showTechCodes, setShowTechCodes] = useState(false);
 
@@ -134,6 +145,7 @@ export function InspectorPage() {
     setSourceFile(payload);
     setIsInspecting(true);
     setInspectError(null);
+    setIsEditingInfo(false);
     setActiveTab('validation');
     try {
       const result = await inspectModuleBytes(payload.fileName, payload.bytes);
@@ -304,6 +316,68 @@ export function InspectorPage() {
       });
     } finally {
       setIsPublishing(false);
+    }
+  };
+
+  const handleStartEditInfo = () => {
+    if (!summary) return;
+    setDraftInfoEntries(
+      Object.entries(summary.info).map(([key, value]) => ({ key, value })),
+    );
+    setIsEditingInfo(true);
+  };
+
+  const handleSaveInfoTable = async () => {
+    if (!sourceFile || !summary) return;
+    setIsSavingInfo(true);
+    try {
+      const nextInfo: Record<string, string> = {};
+      for (const entry of draftInfoEntries) {
+        const trimmedKey = entry.key.trim();
+        if (trimmedKey) {
+          nextInfo[trimmedKey] = entry.value;
+        }
+      }
+
+      const worker = await ensureSqliteWorkerReady();
+      let updatedBytes: Uint8Array;
+
+      if (sourceFile.fileName.toLowerCase().endsWith('.zip')) {
+        const entries = extractZipEntries(sourceFile.bytes);
+        const sqliteEntryName = Object.keys(entries).find((name) =>
+          name.toLowerCase().endsWith('.sqlite3'),
+        );
+        const rawSqlite = sqliteEntryName ? entries[sqliteEntryName] : undefined;
+        if (!sqliteEntryName || !rawSqlite) {
+          throw new Error('NO_SQLITE_IN_ZIP');
+        }
+        const updatedSqlite = await worker.updateInfoTable(rawSqlite, nextInfo);
+        const zipInputs = Object.entries(entries).map(([name, data]) => ({
+          name,
+          data: name === sqliteEntryName ? updatedSqlite : data,
+        }));
+        updatedBytes = createUtf8Zip(zipInputs);
+      } else {
+        updatedBytes = await worker.updateInfoTable(sourceFile.bytes, nextInfo);
+      }
+
+      const nextSource = { ...sourceFile, bytes: updatedBytes };
+      setSourceFile(nextSource);
+      const nextSummary = await inspectModuleBytes(nextSource.fileName, nextSource.bytes);
+      setSummary(nextSummary);
+      setIsEditingInfo(false);
+      pushToast({
+        tone: 'success',
+        title: t('inspector.infoEditor.savedToast'),
+      });
+    } catch (error) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(error),
+      });
+    } finally {
+      setIsSavingInfo(false);
     }
   };
 
@@ -494,6 +568,24 @@ export function InspectorPage() {
                   >
                     <CalendarRange className="size-4" strokeWidth={1.75} aria-hidden="true" />
                     <span>{t('inspector.actions.openInPlanEditor')}</span>
+                  </Button>
+                )}
+
+                {summary.moduleType === 'devotions' && sourceFile && (
+                  <Button
+                    variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => {
+                      setPendingDevotions({
+                        fileName: sourceFile.fileName,
+                        bytes: sourceFile.bytes,
+                        dropboxPath: sourceFile.dropboxPath,
+                      });
+                      navigate('/devotions');
+                    }}
+                  >
+                    <BookHeart className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInDevotionsEditor')}</span>
                   </Button>
                 )}
 
@@ -715,38 +807,145 @@ export function InspectorPage() {
 
           {activeTab === 'info' && (
             <div className="space-y-3">
-              <div className="relative sm:w-72">
-                <Search
-                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={infoSearch}
-                  onChange={(e) => setInfoSearch(e.target.value)}
-                  placeholder={t('common.search')}
-                  className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] ps-9 pe-3 py-2 text-base md:text-sm text-[var(--text-primary)]"
-                />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                {!isEditingInfo ? (
+                  <div className="relative sm:w-72">
+                    <Search
+                      className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={infoSearch}
+                      onChange={(e) => setInfoSearch(e.target.value)}
+                      placeholder={t('common.search')}
+                      className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-surface)] ps-9 pe-3 py-2 text-base md:text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      iconPosition="leading"
+                      onClick={() =>
+                        setDraftInfoEntries((prev) => [...prev, { key: '', value: '' }])
+                      }
+                    >
+                      <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t('inspector.infoEditor.addKey')}</span>
+                    </Button>
+                  </div>
+                )}
+
+                {summary.moduleType !== 'bundle' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isEditingInfo ? (
+                      <Button
+                        variant="secondary"
+                        iconPosition="leading"
+                        onClick={handleStartEditInfo}
+                      >
+                        <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t('inspector.infoEditor.edit')}</span>
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          variant="secondary"
+                          iconPosition="leading"
+                          disabled={isSavingInfo}
+                          onClick={() => setIsEditingInfo(false)}
+                        >
+                          <X className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{t('inspector.infoEditor.cancel')}</span>
+                        </Button>
+                        <Button
+                          variant="primary"
+                          iconPosition="leading"
+                          disabled={isSavingInfo}
+                          onClick={() => void handleSaveInfoTable()}
+                        >
+                          {isSavingInfo ? (
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Save className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                          )}
+                          <span>{t('inspector.infoEditor.save')}</span>
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
-                <dl className="divide-y divide-[var(--border-structural)]">
-                  {infoEntries.map(([key, val]) => (
+              {!isEditingInfo ? (
+                <div className="overflow-hidden rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)]">
+                  <dl className="divide-y divide-[var(--border-structural)]">
+                    {infoEntries.map(([key, val]) => (
+                      <div
+                        key={key}
+                        className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-12 sm:gap-4"
+                      >
+                        <dt className="font-mono text-xs font-semibold text-[var(--text-secondary)] sm:col-span-4 break-all">
+                          {key}
+                        </dt>
+                        <dd className="text-[var(--text-primary)] sm:col-span-8 break-words whitespace-pre-wrap">
+                          {val || '—'}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] divide-y divide-[var(--border-structural)]">
+                  {draftInfoEntries.map((entry, idx) => (
                     <div
-                      key={key}
-                      className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-12 sm:gap-4"
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-12 sm:items-start sm:gap-3"
                     >
-                      <dt className="font-mono text-xs font-semibold text-[var(--text-secondary)] sm:col-span-4 break-all">
-                        {key}
-                      </dt>
-                      <dd className="text-[var(--text-primary)] sm:col-span-8 break-words whitespace-pre-wrap">
-                        {val || '—'}
-                      </dd>
+                      <input
+                        type="text"
+                        value={entry.key}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraftInfoEntries((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, key: val } : item)),
+                          );
+                        }}
+                        placeholder={t('inspector.infoEditor.keyPlaceholder')}
+                        aria-label={t('inspector.infoEditor.keyPlaceholder')}
+                        className="sm:col-span-4 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base md:text-xs text-[var(--text-primary)]"
+                      />
+                      <textarea
+                        rows={2}
+                        value={entry.value}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraftInfoEntries((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, value: val } : item)),
+                          );
+                        }}
+                        placeholder={t('inspector.infoEditor.valuePlaceholder')}
+                        aria-label={entry.key || t('inspector.infoEditor.valuePlaceholder')}
+                        className="sm:col-span-7 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base md:text-sm text-[var(--text-primary)]"
+                      />
+                      <div className="flex justify-end sm:col-span-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraftInfoEntries((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label={t('inspector.infoEditor.remove')}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger)] cursor-pointer"
+                        >
+                          <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   ))}
-                </dl>
-              </div>
+                </div>
+              )}
             </div>
           )}
 
