@@ -5,7 +5,6 @@ export type { SqliteWorkerApi };
 
 let workerInstance: Worker | null = null;
 let proxyInstance: Comlink.Remote<SqliteWorkerApi> | null = null;
-let initializedBase = false;
 
 export function getSqliteWorker(): Comlink.Remote<SqliteWorkerApi> {
   if (!workerInstance || !proxyInstance) {
@@ -18,12 +17,7 @@ export function getSqliteWorker(): Comlink.Remote<SqliteWorkerApi> {
 }
 
 export async function ensureSqliteWorkerReady(): Promise<Comlink.Remote<SqliteWorkerApi>> {
-  const api = getSqliteWorker();
-  if (!initializedBase) {
-    await api.setBaseUrl(import.meta.env.BASE_URL || '/');
-    initializedBase = true;
-  }
-  return api;
+  return getSqliteWorker();
 }
 
 export function disposeSqliteWorker(): void {
@@ -31,6 +25,5 @@ export function disposeSqliteWorker(): void {
     workerInstance.terminate();
     workerInstance = null;
     proxyInstance = null;
-    initializedBase = false;
   }
 }

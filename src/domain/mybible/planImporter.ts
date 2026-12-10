@@ -108,32 +108,42 @@ export function parsePlanFromText(rawText: string): PlanImportResult {
     }
 
     // Optional morning/evening split via "||" or "[tarde]" / "[pm]"
-    const segments = body.split(/[;|]+/).map((s) => s.trim()).filter(Boolean);
+    const slotChunks = body.split('||');
     let currentEvening: 0 | 1 = 0;
     let itemCounter0 = 0;
     let itemCounter1 = 0;
 
-    for (let seg of segments) {
-      if (/^(?:\[(?:tarde|pm|evening)\]|(?:tarde|pm|evening):)/i.test(seg)) {
+    for (let chunkIdx = 0; chunkIdx < slotChunks.length; chunkIdx++) {
+      if (chunkIdx > 0) {
         currentEvening = 1;
-        seg = seg.replace(/^(?:\[(?:tarde|pm|evening)\]|(?:tarde|pm|evening):)\s*/i, '');
       }
-      if (!seg) continue;
+      const chunk = (slotChunks[chunkIdx] ?? '').trim();
+      if (!chunk) continue;
 
-      const parsed = parseReferenceSegment(seg);
-      if (!parsed) {
-        warnings.push(seg);
-        continue;
+      const segments = chunk.split(/[;,|]+/).map((s) => s.trim()).filter(Boolean);
+
+      for (let seg of segments) {
+        if (/^(?:\[(?:tarde|pm|evening)\]|(?:tarde|pm|evening):)/i.test(seg)) {
+          currentEvening = 1;
+          seg = seg.replace(/^(?:\[(?:tarde|pm|evening)\]|(?:tarde|pm|evening):)\s*/i, '');
+        }
+        if (!seg) continue;
+
+        const parsed = parseReferenceSegment(seg);
+        if (!parsed) {
+          warnings.push(seg);
+          continue;
+        }
+
+        const itemNum = currentEvening === 0 ? ++itemCounter0 : ++itemCounter1;
+        items.push({
+          id: createPlanItemId(),
+          day: dayNum,
+          evening: currentEvening,
+          item: itemNum,
+          ...parsed,
+        });
       }
-
-      const itemNum = currentEvening === 0 ? ++itemCounter0 : ++itemCounter1;
-      items.push({
-        id: createPlanItemId(),
-        day: dayNum,
-        evening: currentEvening,
-        item: itemNum,
-        ...parsed,
-      });
     }
   }
 

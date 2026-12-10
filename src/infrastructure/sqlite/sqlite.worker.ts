@@ -15,21 +15,11 @@ import {
 export type { SqliteInspectionRaw };
 
 let sqlPromise: Promise<SqlJsStatic> | null = null;
-let customBaseUrl: string | null = null;
 
 function getSqlInstance(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
     sqlPromise = initSqlJs({
-      locateFile: (file) => {
-        if (file.endsWith('.wasm')) {
-          return sqlWasmUrl;
-        }
-        if (customBaseUrl) {
-          const normalized = customBaseUrl.endsWith('/') ? customBaseUrl : `${customBaseUrl}/`;
-          return `${normalized}${file}`;
-        }
-        return file;
-      },
+      locateFile: (file) => (file.endsWith('.wasm') ? sqlWasmUrl : file),
     });
   }
   return sqlPromise;
@@ -49,10 +39,6 @@ async function withDatabase<T>(
 }
 
 const sqliteWorkerApi = {
-  setBaseUrl(baseUrl: string): void {
-    customBaseUrl = baseUrl;
-  },
-
   async runDiagnostic(): Promise<{ sqliteVersion: string; rowCount: number }> {
     return withDatabase(null, (db) => {
       db.run('CREATE TABLE info (name TEXT, value TEXT);');

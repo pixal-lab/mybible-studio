@@ -151,6 +151,22 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { count: metrics?.planInvalidEveningCount ?? 0 },
         });
       }
+      if ((metrics?.planInvalidItemCount ?? 0) > 0) {
+        issues.push({
+          code: 'PLAN_INVALID_ITEM',
+          severity: 'error',
+          messageKey: 'inspector.issues.planInvalidItem',
+          params: { count: metrics?.planInvalidItemCount ?? 0 },
+        });
+      }
+      if ((metrics?.planDuplicateSlotCount ?? 0) > 0) {
+        issues.push({
+          code: 'PLAN_DUPLICATE_SLOT',
+          severity: 'warning',
+          messageKey: 'inspector.issues.planDuplicateSlot',
+          params: { count: metrics?.planDuplicateSlotCount ?? 0 },
+        });
+      }
       if ((metrics?.planChapterOrderErrorCount ?? 0) > 0) {
         issues.push({
           code: 'PLAN_CHAPTER_ORDER_ERROR',
@@ -239,6 +255,17 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { count: metrics?.bibleInvalidStrongTagCount ?? 0 },
         });
       }
+      if ((metrics?.bibleChapterGapCount ?? 0) > 0 || (metrics?.bibleVerseGapCount ?? 0) > 0) {
+        issues.push({
+          code: 'BIBLE_VERSES_GAPS',
+          severity: 'warning',
+          messageKey: 'inspector.issues.bibleVersesGaps',
+          params: {
+            chapterGaps: metrics?.bibleChapterGapCount ?? 0,
+            verseGaps: metrics?.bibleVerseGapCount ?? 0,
+          },
+        });
+      }
       if (metrics?.bibleHasPbTag) {
         issues.push({
           code: 'BIBLE_USES_PB_TAG',
@@ -303,6 +330,17 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { count: metrics?.commentariesFootnoteWithChapterToCount ?? 0 },
         });
       }
+      if (
+        summary.info.is_footnotes === 'true' &&
+        (metrics?.commentariesMissingMarkerCount ?? 0) > 0
+      ) {
+        issues.push({
+          code: 'COMMENTARIES_FOOTNOTE_MISSING_MARKER',
+          severity: 'warning',
+          messageKey: 'inspector.issues.commentariesMissingMarker',
+          params: { count: metrics?.commentariesMissingMarkerCount ?? 0 },
+        });
+      }
       break;
     }
 
@@ -344,6 +382,14 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           severity: 'error',
           messageKey: 'inspector.issues.missingTable',
           params: { table: 'subheadings' },
+        });
+      }
+      if ((metrics?.subheadingsMissingBPrefixCount ?? 0) > 0) {
+        issues.push({
+          code: 'SUBHEADINGS_MISSING_B_PREFIX',
+          severity: 'warning',
+          messageKey: 'inspector.issues.subheadingsMissingBPrefix',
+          params: { count: metrics?.subheadingsMissingBPrefixCount ?? 0 },
         });
       }
       if (!indexes.has('subheadings_index')) {

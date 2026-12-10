@@ -118,16 +118,20 @@ export function useRegistryActions() {
         const validated = parsed.data;
         const serialized = JSON.stringify(validated, null, 2);
 
-        const snap = await saveRegistrySnapshot(
-          current.path,
-          current.rev,
-          serialized,
-          options?.silent ? 15_000 : 0,
-        );
-        if (snap) {
-          await queryClient.invalidateQueries({
-            queryKey: ['registry', 'snapshots', current.path],
-          });
+        try {
+          const snap = await saveRegistrySnapshot(
+            current.path,
+            current.rev,
+            serialized,
+            options?.silent ? 15_000 : 0,
+          );
+          if (snap) {
+            await queryClient.invalidateQueries({
+              queryKey: ['registry', 'snapshots', current.path],
+            });
+          }
+        } catch {
+          // Local snapshot persistence is best-effort; never block Dropbox saves
         }
 
         try {

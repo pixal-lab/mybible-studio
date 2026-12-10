@@ -13,11 +13,14 @@ export async function saveRegistrySnapshot(
 ): Promise<RegistrySnapshotRecord | null> {
   const db = await getStudioDb();
   const savedAt = Date.now();
+  const tx = db.transaction('registrySnapshots', 'readwrite');
+  const store = tx.store;
 
-  const existing = await db.getAllFromIndex('registrySnapshots', 'by-path', registryPath);
+  const existing = await store.index('by-path').getAll(registryPath);
   if (minIntervalMs > 0 && existing.length > 0) {
     const latest = existing.reduce((a, b) => (a.savedAt > b.savedAt ? a : b));
     if (savedAt - latest.savedAt < minIntervalMs) {
+      await tx.done;
       return null;
     }
   }
@@ -30,17 +33,18 @@ export async function saveRegistrySnapshot(
     content,
   };
 
-  await db.put('registrySnapshots', record);
+  await store.put(record);
 
   const updatedList = [...existing, record];
   if (updatedList.length > MAX_SNAPSHOTS_PER_PATH) {
     const sorted = updatedList.sort((a, b) => b.savedAt - a.savedAt);
     const toDelete = sorted.slice(MAX_SNAPSHOTS_PER_PATH);
     for (const stale of toDelete) {
-      await db.delete('registrySnapshots', stale.id);
+      await store.delete(stale.id);
     }
   }
 
+  await tx.done;
   return record;
 }
 

@@ -73,6 +73,14 @@ export function inspectSqliteWithInstance(
         db,
         'SELECT COUNT(*) FROM reading_plan WHERE evening NOT IN (0, 1);',
       );
+      deepMetrics.planInvalidItemCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM reading_plan WHERE item IS NULL OR item < 1;',
+      );
+      deepMetrics.planDuplicateSlotCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM (SELECT day, evening, item FROM reading_plan GROUP BY day, evening, item HAVING COUNT(*) > 1);',
+      );
       deepMetrics.planChapterOrderErrorCount = queryScalarNumber(
         db,
         'SELECT COUNT(*) FROM reading_plan WHERE end_chapter IS NOT NULL AND start_chapter > end_chapter;',
@@ -143,12 +151,32 @@ export function inspectSqliteWithInstance(
         }
       }
       deepMetrics.bibleInvalidStrongTagCount = invalidStrongs;
+
+      deepMetrics.bibleChapterGapCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM (SELECT book_number FROM verses WHERE chapter > 0 GROUP BY book_number HAVING MIN(chapter) != 1 OR COUNT(DISTINCT chapter) != MAX(chapter));',
+      );
+      deepMetrics.bibleVerseGapCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM (SELECT book_number, chapter FROM verses WHERE chapter > 0 AND verse > 0 GROUP BY book_number, chapter HAVING MIN(verse) != 1 OR COUNT(DISTINCT verse) != MAX(verse));',
+      );
     }
 
     if (tableSet.has('commentaries') && info.is_footnotes === 'true') {
       deepMetrics.commentariesFootnoteWithChapterToCount = queryScalarNumber(
         db,
         "SELECT COUNT(*) FROM commentaries WHERE chapter_number_to IS NOT NULL AND TRIM(CAST(chapter_number_to AS TEXT)) != '';",
+      );
+      deepMetrics.commentariesMissingMarkerCount = queryScalarNumber(
+        db,
+        "SELECT COUNT(*) FROM commentaries WHERE marker IS NULL OR TRIM(CAST(marker AS TEXT)) = '';",
+      );
+    }
+
+    if (tableSet.has('subheadings')) {
+      deepMetrics.subheadingsMissingBPrefixCount = queryScalarNumber(
+        db,
+        "SELECT COUNT(*) FROM subheadings WHERE subheading LIKE '%<x>%' AND subheading NOT LIKE '%<x>B:%';",
       );
     }
 

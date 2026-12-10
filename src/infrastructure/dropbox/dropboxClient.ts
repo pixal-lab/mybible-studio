@@ -126,8 +126,9 @@ export class DropboxClient implements CloudStoragePort {
   ): Promise<Response> {
     let token = await this.ensureAccessToken(false);
     let refreshedAfter401 = false;
+    let rateLimitAttempts = 0;
 
-    for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
+    while (true) {
       let response: Response;
       try {
         response = await fetch(url, buildInit(token));
@@ -143,10 +144,14 @@ export class DropboxClient implements CloudStoragePort {
         continue;
       }
 
-      if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+      if (response.status === 429 && rateLimitAttempts < MAX_RATE_LIMIT_RETRIES) {
         const retryHeader = response.headers.get('Retry-After');
-        const retrySec = retryHeader ? Number.parseFloat(retryHeader) : 1 + attempt;
-        const waitMs = Math.max(500, (Number.isFinite(retrySec) ? retrySec : 2) * 1000);
+        const retrySec = retryHeader ? Number.parseFloat(retryHeader) : 1 + rateLimitAttempts;
+        const waitMs = Math.min(
+          30_000,
+          Math.max(500, (Number.isFinite(retrySec) ? retrySec : 2) * 1000),
+        );
+        rateLimitAttempts++;
         await sleep(waitMs);
         continue;
       }
@@ -157,10 +162,6 @@ export class DropboxClient implements CloudStoragePort {
 
       return response;
     }
-
-    throw new StorageError('RATE_LIMITED', 'Dropbox rate limit exceeded after retries.', {
-      status: 429,
-    });
   }
 
   private async classifyErrorResponse(response: Response): Promise<StorageError> {

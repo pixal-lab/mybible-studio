@@ -12,6 +12,8 @@ export interface SqliteDeepInspectionMetrics {
   planNullEndChapterCount?: number;
   planInvalidDayCount?: number;
   planInvalidEveningCount?: number;
+  planInvalidItemCount?: number;
+  planDuplicateSlotCount?: number;
   planChapterOrderErrorCount?: number;
   planSampleRows?: Array<{
     day: number;
@@ -33,9 +35,15 @@ export interface SqliteDeepInspectionMetrics {
   bibleOrphanVerseBookCount?: number;
   bibleHasPbTag?: boolean;
   bibleInvalidStrongTagCount?: number;
+  bibleChapterGapCount?: number;
+  bibleVerseGapCount?: number;
 
   /** Commentaries checks */
   commentariesFootnoteWithChapterToCount?: number;
+  commentariesMissingMarkerCount?: number;
+
+  /** Subheadings checks */
+  subheadingsMissingBPrefixCount?: number;
 }
 
 export interface BundleEntrySummary {

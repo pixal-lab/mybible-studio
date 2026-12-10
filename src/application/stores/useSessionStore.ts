@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { CloudAccountInfo } from '@/domain/ports/CloudStoragePort';
 import { StorageError } from '@/domain/ports/CloudStoragePort';
+import i18n from '@/infrastructure/i18n/i18n';
 import { DropboxClient } from '@/infrastructure/dropbox/dropboxClient';
 import {
   authorizeWithDropbox,
@@ -81,7 +82,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           ? null
           : error instanceof Error
             ? error.message
-            : 'Dropbox authentication failed';
+            : i18n.t('dropbox.authFailed');
       set({ isConnecting: false, authError: message });
     }
   },
@@ -95,7 +96,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       clearPendingPkce();
       set({
         isConnecting: false,
-        authError: payload.errorDescription ?? payload.error ?? 'Dropbox authorization failed',
+        authError:
+          payload.errorDescription ?? payload.error ?? i18n.t('dropbox.authDenied'),
       });
       return '#/';
     }
@@ -110,7 +112,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     } catch (error) {
       set({
         isConnecting: false,
-        authError: error instanceof Error ? error.message : 'Token exchange failed',
+        authError:
+          error instanceof Error ? error.message : i18n.t('dropbox.tokenExchangeFailed'),
       });
       return '#/';
     }

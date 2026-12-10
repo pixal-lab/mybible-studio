@@ -66,6 +66,8 @@ function savePendingPkce(pending: PendingPkceState): void {
   }
 }
 
+const PKCE_TTL_MS = 15 * 60 * 1000;
+
 export function loadPendingPkce(): PendingPkceState | null {
   for (const storage of [sessionStorage, localStorage]) {
     const key = storage === sessionStorage ? PKCE_SESSION_KEY : PKCE_LOCAL_FALLBACK_KEY;
@@ -74,7 +76,15 @@ export function loadPendingPkce(): PendingPkceState | null {
       if (raw) {
         const parsed = JSON.parse(raw) as PendingPkceState;
         if (parsed.codeVerifier && parsed.state) {
-          return parsed;
+          if (
+            typeof parsed.createdAt === 'number' &&
+            Number.isFinite(parsed.createdAt) &&
+            Date.now() - parsed.createdAt <= PKCE_TTL_MS
+          ) {
+            return parsed;
+          }
+          clearPendingPkce();
+          return null;
         }
       }
     } catch {
@@ -297,7 +307,7 @@ export async function authorizeWithDropbox(): Promise<
     `width=${width},height=${height},left=${left},top=${top},popup=yes`,
   );
 
-  if (!popup) {
+  if (!popup || popup.closed) {
     // Popup blocked -> seamless same-tab redirect fallback
     window.location.assign(authUrl);
     return { mode: 'redirect' };
@@ -305,25 +315,56 @@ export async function authorizeWithDropbox(): Promise<
 
   const payload = await new Promise<OAuthCallbackPayload>((resolve, reject) => {
     let settled = false;
+    let channel: BroadcastChannel | null = null;
 
     const cleanup = () => {
       window.removeEventListener('message', onMessage);
+      window.removeEventListener('storage', onStorage);
+      channel?.close();
       window.clearInterval(closeMonitor);
+    };
+
+    const settlePayload = (data: Partial<OAuthCallbackPayload> | null) => {
+      if (!data || data.type !== 'mybible-studio:dropbox-oauth' || settled) return;
+      settled = true;
+      cleanup();
+      try {
+        localStorage.removeItem('mybible_studio_oauth_callback_tmp');
+      } catch {
+        // Ignore
+      }
+      resolve(data as OAuthCallbackPayload);
     };
 
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
-      const data = event.data as Partial<OAuthCallbackPayload> | null;
-      if (!data || data.type !== 'mybible-studio:dropbox-oauth') return;
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(data as OAuthCallbackPayload);
+      if (event.source && event.source !== popup) return;
+      settlePayload(event.data as Partial<OAuthCallbackPayload> | null);
     };
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'mybible_studio_oauth_callback_tmp' || !event.newValue) return;
+      try {
+        settlePayload(JSON.parse(event.newValue) as Partial<OAuthCallbackPayload>);
+      } catch {
+        // Ignore malformed payload
+      }
+    };
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel('mybible-studio:dropbox-oauth');
+        channel.onmessage = (event) => {
+          settlePayload(event.data as Partial<OAuthCallbackPayload> | null);
+        };
+      } catch {
+        channel = null;
+      }
+    }
 
     const closeMonitor = window.setInterval(() => {
       if (popup.closed && !settled) {
-        // Give postMessage a tiny tick if the popup just posted before closing
+        // Give postMessage/storage/BroadcastChannel a tiny tick before treating as cancelled
         window.setTimeout(() => {
           if (!settled) {
             settled = true;
@@ -336,6 +377,7 @@ export async function authorizeWithDropbox(): Promise<
     }, 350);
 
     window.addEventListener('message', onMessage);
+    window.addEventListener('storage', onStorage);
   });
 
   if (payload.error || !payload.code) {

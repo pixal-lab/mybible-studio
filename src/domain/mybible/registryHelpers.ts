@@ -8,7 +8,7 @@ import type {
   RegistryModuleEntry,
 } from '@/domain/mybible/registrySchema';
 import type { ValidationIssue } from '@/domain/adapters/ModuleAdapter';
-import { inspectDropboxUrl } from '@/infrastructure/dropbox/dropboxUrlUtils';
+import { inspectDropboxUrl } from '@/domain/mybible/dropboxUrlUtils';
 
 export interface RegistryEntryDiagnostic {
   index: number;

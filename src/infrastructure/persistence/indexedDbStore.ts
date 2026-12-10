@@ -54,6 +54,12 @@ export function getStudioDb(): Promise<IDBPDatabase<MyBibleStudioDbSchema>> {
           db.createObjectStore('kvMeta', { keyPath: 'key' });
         }
       },
+      terminated() {
+        dbPromise = null;
+      },
+    }).catch((err) => {
+      dbPromise = null;
+      throw err;
     });
   }
   return dbPromise;
