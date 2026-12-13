@@ -81,6 +81,15 @@
         } catch {
           // Ignore storage errors
         }
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            var bc = new BroadcastChannel('mybible-studio:dropbox-oauth');
+            bc.postMessage(payload);
+            bc.close();
+          }
+        } catch {
+          // Ignore BroadcastChannel errors
+        }
 
         const basePath = window.location.pathname.replace(/auth-callback\.html$/, '');
         window.location.replace(window.location.origin + basePath + '#/auth/complete');
