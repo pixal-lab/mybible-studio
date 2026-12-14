@@ -240,7 +240,7 @@ export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalP
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {t('common.actions.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button variant="primary" iconPosition="leading" onClick={handleConfirm}>
             <BookOpen className="size-4" aria-hidden="true" />
@@ -336,7 +336,7 @@ export function DevotionsImportModal({
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {t('common.actions.cancel')}
+            {t('common.cancel')}
           </Button>
           <Button
             variant="primary"
@@ -547,7 +547,7 @@ export function PublishDevotionsPipelineModal({
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" disabled={running} onClick={() => onOpenChange(false)}>
-            {completed ? t('common.actions.close') : t('common.actions.cancel')}
+            {completed ? t('common.close') : t('common.cancel')}
           </Button>
           {!completed && (
             <Button

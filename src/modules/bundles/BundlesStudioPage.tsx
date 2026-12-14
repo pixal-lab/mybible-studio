@@ -363,7 +363,7 @@ export function BundlesStudioPage() {
             <Plus className="size-4" aria-hidden="true" />
             <span>{t('bundles.actions.addLocal')}</span>
           </Button>
-          <ActionMenu label={t('common.actions.more')} items={actionMenuItems} />
+          <ActionMenu label={t('common.more')} items={actionMenuItems} />
           <Button
             variant="primary"
             iconPosition="leading"
@@ -562,7 +562,7 @@ export function BundlesStudioPage() {
 
                 <Button
                   variant="ghost"
-                  aria-label={t('common.actions.delete')}
+                  aria-label={t('common.delete')}
                   onClick={() => removeEntry(entry.id)}
                   className="self-end text-[var(--status-danger)] sm:self-center"
                 >

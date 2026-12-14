@@ -611,7 +611,7 @@ export function DevotionsStudioPage() {
                       type="button"
                       disabled={doc.entries.length <= 1}
                       onClick={() => handleDeleteDay(activeEntry.day)}
-                      aria-label={t('common.actions.delete')}
+                      aria-label={t('common.delete')}
                       className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--status-danger)] disabled:opacity-40 cursor-pointer"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />

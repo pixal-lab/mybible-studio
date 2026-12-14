@@ -64,6 +64,7 @@
     "create": "Crear",
     "search": "Buscar",
     "refresh": "Actualizar",
+    "more": "Más",
     "status": {
       "ready": "Listo",
       "pending": "Pendiente",
@@ -570,6 +571,7 @@
       "validationFailed": "El plan tiene errores de validación. Corrígelos antes de publicar.",
       "successTitle": "Plan publicado en Dropbox",
       "completedMessage": "El paquete .plan.zip se subió y la lista se actualizó correctamente.",
+      "pending": "Pendiente",
       "steps": {
         "validate": "Validar esquema y versificación",
         "sqlite": "Compilar .plan.SQLite3 (con índice)",

@@ -64,6 +64,7 @@
     "create": "Create",
     "search": "Search",
     "refresh": "Refresh",
+    "more": "More",
     "status": {
       "ready": "Ready",
       "pending": "Pending",
@@ -570,6 +571,7 @@
       "validationFailed": "The plan has validation errors. Fix them before publishing.",
       "successTitle": "Plan published to Dropbox",
       "completedMessage": "The .plan.zip package was uploaded and the registry was updated.",
+      "pending": "Pending",
       "steps": {
         "validate": "Validate schema & versification",
         "sqlite": "Compile .plan.SQLite3 (with index)",

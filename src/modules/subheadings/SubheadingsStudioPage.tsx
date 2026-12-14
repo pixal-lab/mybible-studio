@@ -409,7 +409,7 @@ export function SubheadingsStudioPage() {
             <Plus className="size-4" aria-hidden="true" />
             <span>{t('subheadings.actions.addEntry')}</span>
           </Button>
-          <ActionMenu label={t('common.actions.more')} items={actionMenuItems} />
+          <ActionMenu label={t('common.more')} items={actionMenuItems} />
           <Button
             variant="primary"
             iconPosition="leading"
@@ -503,14 +503,14 @@ export function SubheadingsStudioPage() {
           </div>
 
           <div className="hidden md:grid md:grid-cols-12 md:gap-3 md:px-3 md:text-[11px] md:font-semibold md:uppercase md:tracking-wide md:text-[var(--text-muted)]">
-            <span className="md:col-span-3">{t('plans.fields.book')}</span>
+            <span className="md:col-span-3">{t('plans.columns.book')}</span>
             <div className="grid grid-cols-3 gap-2 md:col-span-3">
               <span>{t('subheadings.fields.chapter')}</span>
               <span>{t('subheadings.fields.verse')}</span>
               <span>{t('subheadings.fields.order')}</span>
             </div>
             <span className="md:col-span-4">{t('subheadings.fields.subheading')}</span>
-            <span className="md:col-span-2 text-right">{t('common.actions.more')}</span>
+            <span className="md:col-span-2 text-right">{t('common.more')}</span>
           </div>
 
           <div className="space-y-3">
@@ -604,7 +604,7 @@ export function SubheadingsStudioPage() {
                   </Button>
                   <Button
                     variant="ghost"
-                    aria-label={t('common.actions.delete')}
+                    aria-label={t('common.delete')}
                     onClick={() => removeEntry(idx)}
                     className="text-[var(--status-danger)]"
                   >
@@ -823,7 +823,7 @@ export function SubheadingsStudioPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setXRefRowIndex(null)}>
-              {t('common.actions.cancel')}
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" onClick={handleInsertXRef}>
               {t('subheadings.xRefModal.insert')}
@@ -850,7 +850,7 @@ export function SubheadingsStudioPage() {
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setImportOpen(false)}>
-              {t('common.actions.cancel')}
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"

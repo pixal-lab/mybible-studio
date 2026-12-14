@@ -397,7 +397,7 @@ export function CrossReferencesStudioPage() {
             <Plus className="size-4" aria-hidden="true" />
             <span>{t('crossrefs.actions.addEntry')}</span>
           </Button>
-          <ActionMenu label={t('common.actions.more')} items={actionMenuItems} />
+          <ActionMenu label={t('common.more')} items={actionMenuItems} />
           <Button
             variant="primary"
             iconPosition="leading"
@@ -501,7 +501,7 @@ export function CrossReferencesStudioPage() {
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
                         <span className="mb-0.5 block text-[11px] font-medium text-[var(--text-muted)]">
-                          {t('plans.fields.book')}
+                          {t('plans.columns.book')}
                         </span>
                         <BookCombobox
                           value={entry.book}
@@ -575,7 +575,7 @@ export function CrossReferencesStudioPage() {
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
                         <span className="mb-0.5 block text-[11px] font-medium text-[var(--text-muted)]">
-                          {t('plans.fields.book')}
+                          {t('plans.columns.book')}
                         </span>
                         <BookCombobox
                           value={entry.book_to}
@@ -657,7 +657,7 @@ export function CrossReferencesStudioPage() {
                     </div>
                     <Button
                       variant="ghost"
-                      aria-label={t('common.actions.delete')}
+                      aria-label={t('common.delete')}
                       onClick={() => removeEntry(idx)}
                       className="text-[var(--status-danger)]"
                     >
@@ -790,7 +790,7 @@ export function CrossReferencesStudioPage() {
           />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setImportOpen(false)}>
-              {t('common.actions.cancel')}
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"

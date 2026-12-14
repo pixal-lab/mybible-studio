@@ -211,7 +211,7 @@ export function GenericPublishPipelineModal({
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" disabled={running} onClick={() => onOpenChange(false)}>
-            {completed ? t('common.actions.close') : t('common.actions.cancel')}
+            {completed ? t('common.close') : t('common.cancel')}
           </Button>
           {!completed && (
             <Button
