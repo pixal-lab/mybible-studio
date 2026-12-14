@@ -107,6 +107,18 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     const axeDevotions = await new AxeBuilder({ page }).analyze();
     expect(axeDevotions.violations).toEqual([]);
 
+    // Navigate to Bundles, Subheadings, and Cross References (Hito 4A)
+    for (const route of ['/#/bundles', '/#/subheadings', '/#/crossreferences']) {
+      await page.goto(route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasOverflow).toBe(false);
+      const axeRoute = await new AxeBuilder({ page }).analyze();
+      expect(axeRoute.violations).toEqual([]);
+    }
+
     expect(consoleErrors).toEqual([]);
   });
 });

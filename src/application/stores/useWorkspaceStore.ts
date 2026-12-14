@@ -22,6 +22,9 @@ export interface PendingPlanPayload {
 }
 
 export type PendingDevotionsPayload = PendingPlanPayload;
+export type PendingBundlePayload = PendingPlanPayload;
+export type PendingSubheadingsPayload = PendingPlanPayload;
+export type PendingCrossReferencesPayload = PendingPlanPayload;
 
 type SetActiveRegistryInput =
   | (Omit<ActiveRegistryState, 'editVersion'> & { editVersion?: number })
@@ -32,6 +35,9 @@ interface WorkspaceState {
   pendingInspector: PendingInspectorPayload | null;
   pendingPlan: PendingPlanPayload | null;
   pendingDevotions: PendingDevotionsPayload | null;
+  pendingBundle: PendingBundlePayload | null;
+  pendingSubheadings: PendingSubheadingsPayload | null;
+  pendingCrossReferences: PendingCrossReferencesPayload | null;
   registrySwitcherOpen: boolean;
   createRegistryOpen: boolean;
   listSettingsOpen: boolean;
@@ -45,6 +51,9 @@ interface WorkspaceState {
   setPendingInspector: (payload: PendingInspectorPayload | null) => void;
   setPendingPlan: (payload: PendingPlanPayload | null) => void;
   setPendingDevotions: (payload: PendingDevotionsPayload | null) => void;
+  setPendingBundle: (payload: PendingBundlePayload | null) => void;
+  setPendingSubheadings: (payload: PendingSubheadingsPayload | null) => void;
+  setPendingCrossReferences: (payload: PendingCrossReferencesPayload | null) => void;
   setRegistrySwitcherOpen: (open: boolean) => void;
   setCreateRegistryOpen: (open: boolean) => void;
   setListSettingsOpen: (open: boolean) => void;
@@ -62,6 +71,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   pendingInspector: null,
   pendingPlan: null,
   pendingDevotions: null,
+  pendingBundle: null,
+  pendingSubheadings: null,
+  pendingCrossReferences: null,
   registrySwitcherOpen: false,
   createRegistryOpen: false,
   listSettingsOpen: false,
@@ -133,6 +145,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setPendingInspector: (payload) => set({ pendingInspector: payload }),
   setPendingPlan: (payload) => set({ pendingPlan: payload }),
   setPendingDevotions: (payload) => set({ pendingDevotions: payload }),
+  setPendingBundle: (payload) => set({ pendingBundle: payload }),
+  setPendingSubheadings: (payload) => set({ pendingSubheadings: payload }),
+  setPendingCrossReferences: (payload) => set({ pendingCrossReferences: payload }),
   setRegistrySwitcherOpen: (open) => set({ registrySwitcherOpen: open }),
   setCreateRegistryOpen: (open) => set({ createRegistryOpen: open }),
   setListSettingsOpen: (open) => set({ listSettingsOpen: open }),

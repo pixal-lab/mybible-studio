@@ -11,6 +11,9 @@
       "inspector": "Inspector de módulos",
       "readingPlans": "Planes de lectura",
       "devotions": "Devocionales",
+      "bundles": "Bundles",
+      "subheadings": "Subtítulos",
+      "crossreferences": "Referencias cruzadas",
       "devotionsDeferred": "Devocionales diarios (próximamente)",
       "techSpecs": "Diagnóstico del sistema",
       "openMenu": "Abrir menú de navegación",
@@ -317,6 +320,9 @@
     "actions": {
       "openInPlanEditor": "Abrir en Editor de Planes",
       "openInDevotionsEditor": "Abrir en Estudio de Devocionales",
+      "openInBundlesEditor": "Abrir en Creador de Bundles",
+      "openInSubheadingsEditor": "Abrir en Estudio de Subtítulos",
+      "openInCrossRefsEditor": "Abrir en Referencias Cruzadas",
       "packageZip": "Descargar .zip",
       "publishToRegistry": "Agregar a una lista",
       "uploadToDropbox": "Subir .zip a carpeta del registro",
@@ -704,6 +710,199 @@
       "loaded": "Devocional cargado: {{name}}",
       "imported": "Se importaron {{count}} día(s).",
       "downloaded": "Paquete descargado: {{name}}"
+    }
+  },
+  "bundles": {
+    "statusValid": "Válido",
+    "statusErrors": "{{count}} error(es)",
+    "summaryStats": "{{count}} archivo(s) · {{size}}",
+    "entriesTitle": "Contenido del Bundle",
+    "entryPathLabel": "Ruta dentro del bundle",
+    "emptyTitle": "Bundle vacío",
+    "emptyHint": "Agrega módulos .SQLite3, .zip, fuentes (.ttf/.otf), temas (.theme.json) o marcadores (.mbb.json).",
+    "sqliteValid": "SQLite válido",
+    "sqliteErrors": "{{count}} error(es) SQLite",
+    "loadedSuccess": "Bundle cargado correctamente",
+    "entriesAdded": "Se agregaron {{count}} archivo(s) al bundle",
+    "loadError": "Error al procesar el archivo",
+    "downloadSuccess": "Bundle descargado",
+    "actions": {
+      "new": "Nuevo bundle",
+      "addLocal": "Agregar archivos",
+      "addDropbox": "Agregar desde Dropbox",
+      "downloadZip": "Descargar .bundle.zip",
+      "publish": "Publicar"
+    },
+    "meta": {
+      "abbreviation": "Abreviatura del bundle",
+      "description": "Descripción",
+      "languageCode": "Código de idioma (opcional)"
+    },
+    "categories": {
+      "sqlite": "Módulo SQLite3",
+      "font": "Fuente",
+      "theme": "Tema",
+      "bookmark": "Marcadores",
+      "note": "Notas",
+      "other": "Otro"
+    },
+    "issues": {
+      "INVALID_ABBREVIATION": "La abreviatura solo debe contener letras, números, puntos o guiones.",
+      "EMPTY_BUNDLE": "El bundle debe contener al menos un archivo.",
+      "EMPTY_ENTRY_PATH": "Hay una entrada con ruta vacía.",
+      "DUPLICATE_ENTRY_PATH": "Ruta duplicada en el bundle: {{path}}",
+      "SQLITE_ENTRY_INVALID": "El módulo SQLite '{{path}}' tiene {{count}} error(es) de validación.",
+      "NON_CANONICAL_FONT_PATH": "Las fuentes suelen ubicarse en user/fonts/: {{path}}",
+      "NON_CANONICAL_THEME_PATH": "Los temas suelen ubicarse en user/themes/: {{path}}",
+      "NON_CANONICAL_BOOKMARK_PATH": "Los marcadores suelen ubicarse en user/bookmarks/: {{path}}",
+      "NO_SQLITE_ENTRIES": "El bundle no incluye ningún módulo .SQLite3."
+    },
+    "publish": {
+      "title": "Publicar Bundle en Dropbox",
+      "description": "Empaquetará .bundle.zip en UTF-8, lo subirá a Dropbox y actualizará '{{registry}}'.",
+      "validationFailed": "El bundle contiene errores de validación.",
+      "successTitle": "Bundle publicado en Dropbox"
+    }
+  },
+  "subheadings": {
+    "statusValid": "Válido",
+    "statusErrors": "{{count}} error(es)",
+    "summaryCount": "{{count}} subtítulo(s)",
+    "searchPlaceholder": "Buscar por libro, capítulo o texto…",
+    "loadedSuccess": "Subtítulos cargados",
+    "loadError": "Error al cargar subtítulos",
+    "downloadSuccess": "Paquete descargado",
+    "importSuccess": "Se importaron {{count}} subtítulo(s)",
+    "tabs": {
+      "editor": "Subtítulos",
+      "metadata": "Metadatos y Estilo"
+    },
+    "actions": {
+      "new": "Nuevo módulo",
+      "addEntry": "Agregar subtítulo",
+      "openLocal": "Abrir archivo local",
+      "openDropbox": "Abrir desde Dropbox",
+      "importJson": "Importar JSON",
+      "sort": "Ordenar por libro y versículo",
+      "downloadZip": "Descargar .zip",
+      "publish": "Publicar",
+      "insertXRef": "Insertar etiqueta <x>book ch:v</x>"
+    },
+    "fields": {
+      "chapter": "Cap.",
+      "verse": "Vers.",
+      "order": "Orden",
+      "subheading": "Texto del subtítulo",
+      "subheadingPlaceholder": "Título o subtítulo de sección…"
+    },
+    "meta": {
+      "abbreviation": "Abreviatura",
+      "language": "Idioma (es, en…)",
+      "description": "Descripción",
+      "fontColorDay": "Color Día (#rrggbb)",
+      "fontColorNight": "Color Noche (#rrggbb)",
+      "fontSize": "Tamaño de fuente",
+      "fontBold": "Negrita",
+      "fontItalic": "Cursiva",
+      "rtl": "Derecha a izquierda (RTL)"
+    },
+    "xRefModal": {
+      "title": "Insertar referencia cruzada <x>",
+      "description": "Genera <x>book chapter:verse</x> sin prefijo B: según la especificación de MyBible.",
+      "insert": "Insertar etiqueta"
+    },
+    "importModal": {
+      "title": "Importar subtítulos desde JSON",
+      "description": "Pega un arreglo JSON de subtítulos.",
+      "apply": "Importar"
+    },
+    "issues": {
+      "INVALID_ABBREVIATION": "Abreviatura inválida.",
+      "MISSING_LANGUAGE": "Falta el idioma del módulo en metadatos.",
+      "MISSING_DESCRIPTION": "Falta la descripción del módulo.",
+      "INVALID_FONT_COLOR_DAY": "Color Día inválido (usa #rrggbb o #aarrggbb).",
+      "INVALID_FONT_COLOR_NIGHT": "Color Noche inválido (usa #rrggbb o #aarrggbb).",
+      "NO_ENTRIES": "Debe existir al menos un subtítulo.",
+      "INVALID_BOOK": "Fila {{row}}: número de libro inválido.",
+      "INVALID_CHAPTER": "Fila {{row}}: capítulo inválido.",
+      "INVALID_VERSE": "Fila {{row}}: versículo inválido.",
+      "INVALID_ORDER": "Fila {{row}}: orden inválido.",
+      "DUPLICATE_POSITION": "Fila {{row}}: posición y orden duplicados.",
+      "EMPTY_SUBHEADING": "Fila {{row}}: subtítulo vacío.",
+      "X_TAG_WITH_B_PREFIX": "Fila {{row}}: las etiquetas <x> en subtítulos no deben llevar prefijo B:."
+    },
+    "publish": {
+      "title": "Publicar Subtítulos en Dropbox",
+      "description": "Compilará .subheadings.SQLite3, empaquetará .zip y actualizará '{{registry}}'.",
+      "validationFailed": "El módulo de subtítulos contiene errores.",
+      "successTitle": "Subtítulos publicados en Dropbox"
+    }
+  },
+  "crossrefs": {
+    "statusValid": "Válido",
+    "statusErrors": "{{count}} error(es)",
+    "summaryCount": "{{count}} referencia(s) cruzada(s)",
+    "searchPlaceholder": "Buscar por libro o capítulo:versículo…",
+    "loadedSuccess": "Referencias cargadas",
+    "loadError": "Error al cargar referencias",
+    "downloadSuccess": "Paquete descargado",
+    "importSuccess": "Se importaron {{count}} referencia(s)",
+    "tabs": {
+      "editor": "Referencias",
+      "metadata": "Metadatos"
+    },
+    "actions": {
+      "new": "Nuevo módulo",
+      "addEntry": "Agregar referencia",
+      "openLocal": "Abrir archivo local",
+      "openDropbox": "Abrir desde Dropbox",
+      "importJson": "Importar JSON",
+      "sort": "Ordenar por origen y votos",
+      "downloadZip": "Descargar .zip",
+      "publish": "Publicar"
+    },
+    "fields": {
+      "source": "Origen",
+      "target": "Destino",
+      "chapter": "Cap.",
+      "verseStart": "Vers.",
+      "verseEnd": "Fin",
+      "targetChapter": "Cap. dest.",
+      "targetVerseStart": "Vers. dest.",
+      "targetVerseEnd": "Fin dest.",
+      "votes": "Votos"
+    },
+    "meta": {
+      "abbreviation": "Abreviatura",
+      "description": "Descripción",
+      "descriptionEs": "Descripción (ES)",
+      "descriptionEn": "Descripción (EN)",
+      "reverseProcessing": "Habilitar procesamiento inverso (crea índice book_and_chapter_to)"
+    },
+    "importModal": {
+      "title": "Importar referencias cruzadas desde JSON",
+      "description": "Pega un arreglo JSON de referencias cruzadas.",
+      "apply": "Importar"
+    },
+    "issues": {
+      "INVALID_ABBREVIATION": "Abreviatura inválida.",
+      "MISSING_DESCRIPTION": "Falta la descripción del módulo.",
+      "NO_ENTRIES": "Debe existir al menos una referencia.",
+      "INVALID_SOURCE_BOOK": "Fila {{row}}: libro de origen inválido.",
+      "INVALID_TARGET_BOOK": "Fila {{row}}: libro de destino inválido.",
+      "INVALID_SOURCE_CHAPTER": "Fila {{row}}: capítulo de origen inválido.",
+      "INVALID_SOURCE_VERSE": "Fila {{row}}: versículo de origen inválido.",
+      "INVALID_SOURCE_VERSE_RANGE": "Fila {{row}}: rango de versículos de origen inválido.",
+      "INVALID_TARGET_CHAPTER": "Fila {{row}}: capítulo de destino inválido.",
+      "INVALID_TARGET_VERSE": "Fila {{row}}: versículo de destino inválido.",
+      "INVALID_TARGET_VERSE_RANGE": "Fila {{row}}: rango de versículos de destino inválido.",
+      "DUPLICATE_CROSS_REFERENCE": "Fila {{row}}: referencia cruzada duplicada."
+    },
+    "publish": {
+      "title": "Publicar Referencias Cruzadas en Dropbox",
+      "description": "Compilará .crossreferences.SQLite3, empaquetará .zip y actualizará '{{registry}}'.",
+      "validationFailed": "El módulo de referencias cruzadas contiene errores.",
+      "successTitle": "Referencias cruzadas publicadas en Dropbox"
     }
   }
 }

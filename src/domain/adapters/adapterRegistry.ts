@@ -39,8 +39,8 @@ export const MODULE_ADAPTERS: Record<MyBibleModuleType, ModuleAdapter> = {
     {
       inspect: true,
       validate: true,
-      create: false,
-      edit: false,
+      create: true,
+      edit: true,
     },
     '/subheadings',
   ),
@@ -49,8 +49,8 @@ export const MODULE_ADAPTERS: Record<MyBibleModuleType, ModuleAdapter> = {
     {
       inspect: true,
       validate: true,
-      create: false,
-      edit: false,
+      create: true,
+      edit: true,
     },
     '/crossreferences',
   ),
@@ -81,7 +81,7 @@ export const MODULE_ADAPTERS: Record<MyBibleModuleType, ModuleAdapter> = {
   ),
   bundle: createBaseAdapter(
     'bundle',
-    { inspect: true, validate: true, create: false, edit: false },
+    { inspect: true, validate: true, create: true, edit: true },
     '/bundles',
   ),
 };

@@ -92,6 +92,9 @@ export function InspectorPage() {
   const setPendingInspector = useWorkspaceStore((s) => s.setPendingInspector);
   const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
   const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
+  const setPendingBundle = useWorkspaceStore((s) => s.setPendingBundle);
+  const setPendingSubheadings = useWorkspaceStore((s) => s.setPendingSubheadings);
+  const setPendingCrossReferences = useWorkspaceStore((s) => s.setPendingCrossReferences);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -586,6 +589,60 @@ export function InspectorPage() {
                   >
                     <BookHeart className="size-4" strokeWidth={1.75} aria-hidden="true" />
                     <span>{t('inspector.actions.openInDevotionsEditor')}</span>
+                  </Button>
+                )}
+
+                {summary.moduleType === 'bundle' && sourceFile && (
+                  <Button
+                    variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => {
+                      setPendingBundle({
+                        fileName: sourceFile.fileName,
+                        bytes: sourceFile.bytes,
+                        dropboxPath: sourceFile.dropboxPath,
+                      });
+                      navigate('/bundles');
+                    }}
+                  >
+                    <Archive className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInBundlesEditor')}</span>
+                  </Button>
+                )}
+
+                {summary.moduleType === 'subheadings' && sourceFile && (
+                  <Button
+                    variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => {
+                      setPendingSubheadings({
+                        fileName: sourceFile.fileName,
+                        bytes: sourceFile.bytes,
+                        dropboxPath: sourceFile.dropboxPath,
+                      });
+                      navigate('/subheadings');
+                    }}
+                  >
+                    <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInSubheadingsEditor')}</span>
+                  </Button>
+                )}
+
+                {summary.moduleType === 'crossreferences' && sourceFile && (
+                  <Button
+                    variant="secondary"
+                    iconPosition="leading"
+                    onClick={() => {
+                      setPendingCrossReferences({
+                        fileName: sourceFile.fileName,
+                        bytes: sourceFile.bytes,
+                        dropboxPath: sourceFile.dropboxPath,
+                      });
+                      navigate('/crossreferences');
+                    }}
+                  >
+                    <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInCrossRefsEditor')}</span>
                   </Button>
                 )}
 

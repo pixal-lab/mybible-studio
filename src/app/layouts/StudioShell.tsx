@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+  Archive,
   BookHeart,
   BookOpen,
   CalendarRange,
@@ -10,6 +11,8 @@ import {
   Copy,
   FileJson2,
   FolderSync,
+  GitCompareArrows,
+  Heading,
   LayoutDashboard,
   Link2,
   Loader2,
@@ -46,6 +49,9 @@ const LIST_ENV_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/registry', labelKey: 'app.nav.registry', icon: FolderSync },
   { to: '/plans', labelKey: 'app.nav.readingPlans', icon: CalendarRange },
   { to: '/devotions', labelKey: 'app.nav.devotions', icon: BookHeart },
+  { to: '/bundles', labelKey: 'app.nav.bundles', icon: Archive },
+  { to: '/subheadings', labelKey: 'app.nav.subheadings', icon: Heading },
+  { to: '/crossreferences', labelKey: 'app.nav.crossreferences', icon: GitCompareArrows },
 ];
 
 const GENERAL_NAV_ITEMS: readonly NavItemConfig[] = [
