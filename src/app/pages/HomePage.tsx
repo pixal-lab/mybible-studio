@@ -127,10 +127,10 @@ export function HomePage() {
               descKey: 'home.cards.registryDesc',
             },
             {
-              to: '/inspector',
-              icon: SearchCheck,
-              titleKey: 'home.cards.inspectorTitle',
-              descKey: 'home.cards.inspectorDesc',
+              to: '/bundles',
+              icon: Archive,
+              titleKey: 'home.cards.bundlesTitle',
+              descKey: 'home.cards.bundlesDesc',
             },
             {
               to: '/plans',
@@ -157,10 +157,10 @@ export function HomePage() {
               descKey: 'home.cards.crossrefsDesc',
             },
             {
-              to: '/bundles',
-              icon: Archive,
-              titleKey: 'home.cards.bundlesTitle',
-              descKey: 'home.cards.bundlesDesc',
+              to: '/inspector',
+              icon: SearchCheck,
+              titleKey: 'home.cards.inspectorTitle',
+              descKey: 'home.cards.inspectorDesc',
             },
           ] as const
         ).map(({ to, icon: Icon, titleKey, descKey }) => (
