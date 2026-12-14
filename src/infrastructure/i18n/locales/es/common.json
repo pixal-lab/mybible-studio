@@ -4,6 +4,8 @@
     "tagline": "Organiza tus listas y módulos de MyBible",
     "nav": {
       "listEnvSection": "Entorno de la lista",
+      "distributionSection": "Distribución y paquetes",
+      "editorsSection": "Editores de módulos",
       "generalSection": "Herramientas generales",
       "futureSection": "Próximamente en la lista",
       "dashboard": "Inicio",
@@ -730,6 +732,7 @@
       "new": "Nuevo bundle",
       "addLocal": "Agregar archivos",
       "addDropbox": "Agregar desde Dropbox",
+      "addFromEditor": "Añadir a Bundle",
       "downloadZip": "Descargar .bundle.zip",
       "publish": "Publicar"
     },

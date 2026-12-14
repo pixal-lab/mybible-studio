@@ -36,6 +36,7 @@ interface WorkspaceState {
   pendingPlan: PendingPlanPayload | null;
   pendingDevotions: PendingDevotionsPayload | null;
   pendingBundle: PendingBundlePayload | null;
+  pendingBundleEntries: PendingPlanPayload[];
   pendingSubheadings: PendingSubheadingsPayload | null;
   pendingCrossReferences: PendingCrossReferencesPayload | null;
   registrySwitcherOpen: boolean;
@@ -52,6 +53,8 @@ interface WorkspaceState {
   setPendingPlan: (payload: PendingPlanPayload | null) => void;
   setPendingDevotions: (payload: PendingDevotionsPayload | null) => void;
   setPendingBundle: (payload: PendingBundlePayload | null) => void;
+  enqueueBundleEntry: (payload: PendingPlanPayload) => void;
+  clearPendingBundleEntries: () => void;
   setPendingSubheadings: (payload: PendingSubheadingsPayload | null) => void;
   setPendingCrossReferences: (payload: PendingCrossReferencesPayload | null) => void;
   setRegistrySwitcherOpen: (open: boolean) => void;
@@ -72,6 +75,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   pendingPlan: null,
   pendingDevotions: null,
   pendingBundle: null,
+  pendingBundleEntries: [],
   pendingSubheadings: null,
   pendingCrossReferences: null,
   registrySwitcherOpen: false,
@@ -146,6 +150,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setPendingPlan: (payload) => set({ pendingPlan: payload }),
   setPendingDevotions: (payload) => set({ pendingDevotions: payload }),
   setPendingBundle: (payload) => set({ pendingBundle: payload }),
+  enqueueBundleEntry: (payload) =>
+    set((state) => ({
+      pendingBundleEntries: [...state.pendingBundleEntries, payload],
+    })),
+  clearPendingBundleEntries: () => set({ pendingBundleEntries: [] }),
   setPendingSubheadings: (payload) => set({ pendingSubheadings: payload }),
   setPendingCrossReferences: (payload) => set({ pendingCrossReferences: payload }),
   setRegistrySwitcherOpen: (open) => set({ registrySwitcherOpen: open }),

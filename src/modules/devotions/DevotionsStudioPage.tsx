@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  Archive,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import {
   compileDevotionsPackage,
   loadDevotionsFromBytes,
@@ -60,10 +62,12 @@ type DevotionsTab = 'editor' | 'metadata';
 
 export function DevotionsStudioPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const pendingDevotions = useWorkspaceStore((s) => s.pendingDevotions);
   const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
+  const enqueueBundleEntry = useWorkspaceStore((s) => s.enqueueBundleEntry);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -318,6 +322,26 @@ export function DevotionsStudioPage() {
     }
   };
 
+  const handleAddToBundle = async () => {
+    setIsCompiling(true);
+    try {
+      const pkg = await compileDevotionsPackage(doc);
+      enqueueBundleEntry({
+        fileName: pkg.sqliteFileName,
+        bytes: pkg.sqliteBytes,
+      });
+      navigate('/bundles');
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(err),
+      });
+    } finally {
+      setIsCompiling(false);
+    }
+  };
+
   const fileMenuItems: ActionMenuItem[] = [
     {
       id: 'new',
@@ -356,6 +380,13 @@ export function DevotionsStudioPage() {
       icon: <Download className="size-4" aria-hidden="true" />,
       disabled: isCompiling,
       onSelect: () => void handleDownloadZip(),
+    },
+    {
+      id: 'add-to-bundle',
+      label: t('bundles.actions.addFromEditor'),
+      icon: <Archive className="size-4" aria-hidden="true" />,
+      disabled: isCompiling || !validation.valid,
+      onSelect: () => void handleAddToBundle(),
     },
   ];
 

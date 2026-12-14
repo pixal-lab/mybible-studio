@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  Archive,
   ArrowDownUp,
   Cloud,
   CloudUpload,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { publishModuleToRegistry } from '@/application/services/modulePackageService';
 import {
   compileSubheadingsPackage,
@@ -55,11 +57,13 @@ type SubheadingsTab = 'editor' | 'metadata';
 
 export function SubheadingsStudioPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const lang = i18n.language.startsWith('en') ? 'en' : 'es';
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const pendingSubheadings = useWorkspaceStore((s) => s.pendingSubheadings);
   const setPendingSubheadings = useWorkspaceStore((s) => s.setPendingSubheadings);
+  const enqueueBundleEntry = useWorkspaceStore((s) => s.enqueueBundleEntry);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -272,6 +276,27 @@ export function SubheadingsStudioPage() {
     }
   };
 
+  const handleAddToBundle = async () => {
+    if (!validation.valid) {
+      pushToast({ tone: 'error', title: t('subheadings.publish.validationFailed') });
+      return;
+    }
+    try {
+      const compiled = await compileSubheadingsPackage(doc);
+      enqueueBundleEntry({
+        fileName: compiled.sqliteFileName,
+        bytes: compiled.sqliteBytes,
+      });
+      navigate('/bundles');
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('subheadings.loadError'),
+        description: formatError(err),
+      });
+    }
+  };
+
   const handleInsertXRef = () => {
     if (xRefRowIndex === null) return;
     const tag = buildSubheadingCrossRefTag(xRefBook, xRefChapter, xRefVerse);
@@ -338,6 +363,13 @@ export function SubheadingsStudioPage() {
       icon: <Download className="size-4" aria-hidden="true" />,
       disabled: !validation.valid,
       onSelect: () => void handleDownloadZip(),
+    },
+    {
+      id: 'add-to-bundle',
+      label: t('bundles.actions.addFromEditor'),
+      icon: <Archive className="size-4" aria-hidden="true" />,
+      disabled: !validation.valid,
+      onSelect: () => void handleAddToBundle(),
     },
   ];
 

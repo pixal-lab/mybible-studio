@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Archive,
   CalendarDays,
   CheckCircle2,
   Cloud,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import {
   compilePlanPackage,
   loadPlanFromBytes,
@@ -83,12 +85,14 @@ function triggerDownload(bytes: Uint8Array | string, fileName: string, mime: str
 
 export function PlansStudioPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const pendingPlan = useWorkspaceStore((s) => s.pendingPlan);
   const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
+  const enqueueBundleEntry = useWorkspaceStore((s) => s.enqueueBundleEntry);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -417,6 +421,30 @@ export function PlansStudioPage() {
     }
   };
 
+  const handleAddToBundle = async () => {
+    if (!validation.valid) {
+      pushToast({
+        tone: 'error',
+        title: t('plans.publish.validationFailed'),
+      });
+      return;
+    }
+    try {
+      const compiled = await compilePlanPackage(doc);
+      enqueueBundleEntry({
+        fileName: compiled.sqliteFileName,
+        bytes: compiled.sqliteBytes,
+      });
+      navigate('/bundles');
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(err),
+      });
+    }
+  };
+
   const handleExportJson = () => {
     const json = exportPlanToJson(doc);
     triggerDownload(
@@ -459,6 +487,15 @@ export function PlansStudioPage() {
       dividerBefore: true,
       onSelect: () => {
         void handleDownloadZip();
+      },
+    },
+    {
+      id: 'add-to-bundle',
+      label: t('bundles.actions.addFromEditor'),
+      icon: <Archive className="size-4" />,
+      disabled: !validation.valid,
+      onSelect: () => {
+        void handleAddToBundle();
       },
     },
     {

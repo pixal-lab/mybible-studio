@@ -4,6 +4,8 @@
     "tagline": "Organize your MyBible lists and modules",
     "nav": {
       "listEnvSection": "List Environment",
+      "distributionSection": "Distribution & Packages",
+      "editorsSection": "Module Editors",
       "generalSection": "General Tools",
       "futureSection": "Coming in this list",
       "dashboard": "Home",
@@ -730,6 +732,7 @@
       "new": "New bundle",
       "addLocal": "Add files",
       "addDropbox": "Add from Dropbox",
+      "addFromEditor": "Add to Bundle",
       "downloadZip": "Download .bundle.zip",
       "publish": "Publish"
     },

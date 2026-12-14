@@ -17,6 +17,7 @@ import {
 import {
   ExtraModuleRegistrySchema,
   type ExtraModuleRegistry,
+  type RegistryModuleEntry,
 } from '@/domain/mybible/registrySchema';
 import type { CloudStoragePort } from '@/domain/ports/CloudStoragePort';
 import { createUtf8Zip, extractZipEntries } from '@/infrastructure/archive/zipService';
@@ -110,6 +111,7 @@ export async function inspectSingleBundleEntry(
 export async function loadBundleFromBytes(
   fileName: string,
   bytes: Uint8Array,
+  registryModules?: readonly RegistryModuleEntry[],
 ): Promise<BundleDocument> {
   const extracted = extractZipEntries(bytes);
   const entries: BundleEntryItem[] = [];
@@ -121,11 +123,18 @@ export async function loadBundleFromBytes(
 
   const parsed = parseModuleFileName(fileName);
   const abbreviation = parsed?.abbreviation || 'mi-bundle';
+  const expectedZipName = `${abbreviation}.bundle.zip`.toLowerCase();
+  const normalizedFileName = fileName.trim().toLowerCase();
+  const matchedEntry = registryModules?.find(
+    (m) =>
+      m.file_name.toLowerCase() === normalizedFileName ||
+      m.file_name.toLowerCase() === expectedZipName,
+  );
 
   return {
     abbreviation,
-    description: abbreviation,
-    languageCode: '',
+    description: matchedEntry?.description?.trim() || abbreviation,
+    languageCode: matchedEntry?.language_code?.trim() ?? '',
     entries,
   };
 }

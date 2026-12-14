@@ -24,7 +24,8 @@ describe('App shell & i18n', () => {
         'Gestiona tus listas en Dropbox, valida módulos y prepara recursos para MyBible.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Entorno de la lista')).toBeInTheDocument();
+    expect(screen.getByText('Distribución y paquetes')).toBeInTheDocument();
+    expect(screen.getByText('Editores de módulos')).toBeInTheDocument();
     expect(screen.getByText('Herramientas generales')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('es');
 
@@ -36,7 +37,8 @@ describe('App shell & i18n', () => {
         'Manage your Dropbox lists, validate modules, and build MyBible resources.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('List Environment')).toBeInTheDocument();
+    expect(screen.getByText('Distribution & Packages')).toBeInTheDocument();
+    expect(screen.getByText('Module Editors')).toBeInTheDocument();
     expect(screen.getByText('General Tools')).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('en');
   });

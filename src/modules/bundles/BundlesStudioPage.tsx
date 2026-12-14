@@ -64,6 +64,8 @@ export function BundlesStudioPage() {
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const pendingBundle = useWorkspaceStore((s) => s.pendingBundle);
   const setPendingBundle = useWorkspaceStore((s) => s.setPendingBundle);
+  const pendingBundleEntries = useWorkspaceStore((s) => s.pendingBundleEntries);
+  const clearPendingBundleEntries = useWorkspaceStore((s) => s.clearPendingBundleEntries);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -79,7 +81,7 @@ export function BundlesStudioPage() {
     if (!pendingBundle) return;
     const payload = pendingBundle;
     setPendingBundle(null);
-    void loadBundleFromBytes(payload.fileName, payload.bytes)
+    void loadBundleFromBytes(payload.fileName, payload.bytes, activeRegistry?.data.modules)
       .then((loaded) => {
         setDoc(loaded);
         pushToast({
@@ -95,7 +97,33 @@ export function BundlesStudioPage() {
           description: formatError(err),
         });
       });
-  }, [pendingBundle, setPendingBundle, pushToast, t, formatError]);
+  }, [pendingBundle, setPendingBundle, activeRegistry, pushToast, t, formatError]);
+
+  useEffect(() => {
+    if (pendingBundleEntries.length === 0) return;
+    const queued = [...pendingBundleEntries];
+    clearPendingBundleEntries();
+    void Promise.all(queued.map((item) => createBundleEntryFromFile(item.fileName, item.bytes)))
+      .then((results) => {
+        const added = results.flat();
+        if (added.length === 0) return;
+        setDoc((prev) => ({
+          ...prev,
+          entries: [...prev.entries, ...added],
+        }));
+        pushToast({
+          tone: 'success',
+          title: t('bundles.entriesAdded', { count: added.length }),
+        });
+      })
+      .catch((err) => {
+        pushToast({
+          tone: 'error',
+          title: t('bundles.loadError'),
+          description: formatError(err),
+        });
+      });
+  }, [pendingBundleEntries, clearPendingBundleEntries, pushToast, t, formatError]);
 
   const validation = useMemo(() => validateBundleDocument(doc), [doc]);
   const totalBytes = useMemo(
@@ -114,7 +142,7 @@ export function BundlesStudioPage() {
         const buf = await file.arrayBuffer();
         const bytes = new Uint8Array(buf);
         if (file.name.toLowerCase().endsWith('.bundle.zip')) {
-          const loaded = await loadBundleFromBytes(file.name, bytes);
+          const loaded = await loadBundleFromBytes(file.name, bytes, activeRegistry?.data.modules);
           setDoc(loaded);
           pushToast({
             tone: 'success',
@@ -154,7 +182,7 @@ export function BundlesStudioPage() {
       const downloaded = await dropboxClient.downloadBinaryFile(file.pathLower);
       setPickerOpen(false);
       if (file.name.toLowerCase().endsWith('.bundle.zip')) {
-        const loaded = await loadBundleFromBytes(file.name, downloaded.bytes);
+        const loaded = await loadBundleFromBytes(file.name, downloaded.bytes, activeRegistry?.data.modules);
         setDoc(loaded);
         pushToast({
           tone: 'success',

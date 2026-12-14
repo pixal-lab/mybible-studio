@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  Archive,
   ArrowDownUp,
   ArrowRight,
   Cloud,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import {
   compileCrossReferencesPackage,
   loadCrossReferencesFromBytes,
@@ -54,11 +56,13 @@ type CrossRefTab = 'editor' | 'metadata';
 
 export function CrossReferencesStudioPage() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const lang = i18n.language.startsWith('en') ? 'en' : 'es';
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const pendingCrossReferences = useWorkspaceStore((s) => s.pendingCrossReferences);
   const setPendingCrossReferences = useWorkspaceStore((s) => s.setPendingCrossReferences);
+  const enqueueBundleEntry = useWorkspaceStore((s) => s.enqueueBundleEntry);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -268,6 +272,27 @@ export function CrossReferencesStudioPage() {
     }
   };
 
+  const handleAddToBundle = async () => {
+    if (!validation.valid) {
+      pushToast({ tone: 'error', title: t('crossrefs.publish.validationFailed') });
+      return;
+    }
+    try {
+      const compiled = await compileCrossReferencesPackage(doc);
+      enqueueBundleEntry({
+        fileName: compiled.sqliteFileName,
+        bytes: compiled.sqliteBytes,
+      });
+      navigate('/bundles');
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('crossrefs.loadError'),
+        description: formatError(err),
+      });
+    }
+  };
+
   const handleApplyJsonImport = () => {
     try {
       const imported = parseCrossReferencesFromJson(rawJsonImport);
@@ -326,6 +351,13 @@ export function CrossReferencesStudioPage() {
       icon: <Download className="size-4" aria-hidden="true" />,
       disabled: !validation.valid,
       onSelect: () => void handleDownloadZip(),
+    },
+    {
+      id: 'add-to-bundle',
+      label: t('bundles.actions.addFromEditor'),
+      icon: <Archive className="size-4" aria-hidden="true" />,
+      disabled: !validation.valid,
+      onSelect: () => void handleAddToBundle(),
     },
   ];
 

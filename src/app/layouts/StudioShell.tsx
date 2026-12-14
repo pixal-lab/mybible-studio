@@ -45,11 +45,14 @@ interface NavItemConfig {
   icon: typeof LayoutDashboard;
 }
 
-const LIST_ENV_NAV_ITEMS: readonly NavItemConfig[] = [
+const DISTRIBUTION_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/registry', labelKey: 'app.nav.registry', icon: FolderSync },
+  { to: '/bundles', labelKey: 'app.nav.bundles', icon: Archive },
+];
+
+const EDITORS_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/plans', labelKey: 'app.nav.readingPlans', icon: CalendarRange },
   { to: '/devotions', labelKey: 'app.nav.devotions', icon: BookHeart },
-  { to: '/bundles', labelKey: 'app.nav.bundles', icon: Archive },
   { to: '/subheadings', labelKey: 'app.nav.subheadings', icon: Heading },
   { to: '/crossreferences', labelKey: 'app.nav.crossreferences', icon: GitCompareArrows },
 ];
@@ -237,14 +240,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <div>
           <div className="flex items-center justify-between px-3 pb-2">
             <p className="text-xs font-semibold text-[var(--text-muted)]">
-              {t('app.nav.listEnvSection')}
+              {t('app.nav.distributionSection')}
             </p>
             {!activeRegistry && (
               <span className="size-1.5 rounded-full bg-[var(--text-muted)]/50" aria-hidden="true" />
             )}
           </div>
           <ul className="space-y-1">
-            {LIST_ENV_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+            {DISTRIBUTION_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+              <li key={to}>
+                <NavLink to={to} onClick={onNavigate} className={linkClasses}>
+                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">{t(labelKey)}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p className="px-3 pb-2 text-xs font-semibold text-[var(--text-muted)]">
+            {t('app.nav.editorsSection')}
+          </p>
+          <ul className="space-y-1">
+            {EDITORS_NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
               <li key={to}>
                 <NavLink to={to} onClick={onNavigate} className={linkClasses}>
                   <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
