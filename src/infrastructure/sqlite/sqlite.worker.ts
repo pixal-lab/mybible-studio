@@ -7,6 +7,12 @@ import {
   type SqliteInspectionRaw,
 } from '@/infrastructure/sqlite/sqliteInspectorCore';
 import {
+  compileCrossReferencesSqliteWithInstance,
+  readCrossReferencesSqliteWithInstance,
+  type CompileCrossReferencesSqliteInput,
+  type RawCrossReferencesSqliteData,
+} from '@/infrastructure/sqlite/crossReferencesSqliteCore';
+import {
   compileDevotionsSqliteWithInstance,
   readDevotionsSqliteWithInstance,
   type CompileDevotionsSqliteInput,
@@ -18,6 +24,12 @@ import {
   type CompilePlanSqliteInput,
   type RawPlanSqliteData,
 } from '@/infrastructure/sqlite/planSqliteCore';
+import {
+  compileSubheadingsSqliteWithInstance,
+  readSubheadingsSqliteWithInstance,
+  type CompileSubheadingsSqliteInput,
+  type RawSubheadingsSqliteData,
+} from '@/infrastructure/sqlite/subheadingsSqliteCore';
 
 export type { SqliteInspectionRaw };
 
@@ -81,6 +93,28 @@ const sqliteWorkerApi = {
   async compileDevotionsDatabase(input: CompileDevotionsSqliteInput): Promise<Uint8Array> {
     const SQL = await getSqlInstance();
     return compileDevotionsSqliteWithInstance(SQL, input);
+  },
+
+  async readSubheadingsDatabase(bytes: Uint8Array): Promise<RawSubheadingsSqliteData> {
+    const SQL = await getSqlInstance();
+    return readSubheadingsSqliteWithInstance(SQL, bytes);
+  },
+
+  async compileSubheadingsDatabase(input: CompileSubheadingsSqliteInput): Promise<Uint8Array> {
+    const SQL = await getSqlInstance();
+    return compileSubheadingsSqliteWithInstance(SQL, input);
+  },
+
+  async readCrossReferencesDatabase(bytes: Uint8Array): Promise<RawCrossReferencesSqliteData> {
+    const SQL = await getSqlInstance();
+    return readCrossReferencesSqliteWithInstance(SQL, bytes);
+  },
+
+  async compileCrossReferencesDatabase(
+    input: CompileCrossReferencesSqliteInput,
+  ): Promise<Uint8Array> {
+    const SQL = await getSqlInstance();
+    return compileCrossReferencesSqliteWithInstance(SQL, input);
   },
 
   async updateInfoTable(
