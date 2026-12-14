@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Archive,
   Check,
   Download,
   Edit3,
@@ -7,6 +8,7 @@ import {
   FolderPlus,
   Layers,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -21,7 +23,8 @@ import { NoActiveRegistryCard } from '@/app/components/NoActiveRegistryCard';
 import { dropboxClient, useSessionStore } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
 import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
-import { parseModuleFileName } from '@/domain/mybible/moduleTypes';
+import { getModuleAdapter } from '@/domain/adapters/adapterRegistry';
+import { parseModuleFileName, type MyBibleModuleType } from '@/domain/mybible/moduleTypes';
 import {
   auditRegistryDocument,
   getRegistryParentFolder,
@@ -64,6 +67,11 @@ export function RegistryStudioPage() {
   const updateActiveRegistryData = useWorkspaceStore((s) => s.updateActiveRegistryData);
   const upsertModuleInActiveRegistry = useWorkspaceStore((s) => s.upsertModuleInActiveRegistry);
   const setPendingInspector = useWorkspaceStore((s) => s.setPendingInspector);
+  const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
+  const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
+  const setPendingBundle = useWorkspaceStore((s) => s.setPendingBundle);
+  const setPendingSubheadings = useWorkspaceStore((s) => s.setPendingSubheadings);
+  const setPendingCrossReferences = useWorkspaceStore((s) => s.setPendingCrossReferences);
   const setCreateRegistryOpen = useWorkspaceStore((s) => s.setCreateRegistryOpen);
 
   const filesQuery = useDropboxFilesQuery();
@@ -312,6 +320,55 @@ export function RegistryStudioPage() {
       return;
     }
     await handleInspectFile(match);
+  };
+
+  const handleOpenFileInEditor = async (file: CloudFileEntry, moduleType: MyBibleModuleType) => {
+    const adapter = getModuleAdapter(moduleType);
+    if (!adapter.capabilities.edit || !adapter.routePath) return;
+
+    setBusyFileActionPath(file.pathDisplay);
+    try {
+      const downloaded = await dropboxClient.downloadBinaryFile(file.pathDisplay);
+      const payload = {
+        fileName: downloaded.name,
+        bytes: downloaded.bytes,
+        dropboxPath: downloaded.pathDisplay,
+      };
+      if (moduleType === 'plan') setPendingPlan(payload);
+      else if (moduleType === 'devotions') setPendingDevotions(payload);
+      else if (moduleType === 'bundle') setPendingBundle(payload);
+      else if (moduleType === 'subheadings') setPendingSubheadings(payload);
+      else if (moduleType === 'crossreferences') setPendingCrossReferences(payload);
+      navigate(adapter.routePath);
+    } catch (err) {
+      pushToast({
+        tone: 'error',
+        title: t('common.status.error'),
+        description: formatError(err),
+      });
+    } finally {
+      setBusyFileActionPath(null);
+    }
+  };
+
+  const handleOpenRegisteredEntryInEditor = async (
+    entry: RegistryModuleEntry,
+    moduleType: MyBibleModuleType,
+  ) => {
+    const match = folderModuleFiles.find(
+      (f) =>
+        f.name.toLowerCase() === entry.file_name.toLowerCase() ||
+        f.name.toLowerCase() === entry.file_name.toLowerCase().replace(/\.sqlite3$/i, '.zip'),
+    );
+    if (!match) {
+      pushToast({
+        tone: 'warning',
+        title: t('dropbox.errors.NOT_FOUND'),
+        description: entry.file_name,
+      });
+      return;
+    }
+    await handleOpenFileInEditor(match, moduleType);
   };
 
   const handleRegisterCloudFile = async (file: CloudFileEntry) => {
@@ -665,7 +722,10 @@ export function RegistryStudioPage() {
                             <td className="px-4 py-3.5">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {parsed && (
-                                  <Badge tone="accent">
+                                  <Badge tone={parsed.moduleType === 'bundle' ? 'info' : 'accent'}>
+                                    {parsed.moduleType === 'bundle' && (
+                                      <Archive className="size-3" strokeWidth={1.75} aria-hidden="true" />
+                                    )}
                                     {t(`moduleTypes.${parsed.moduleType}`)}
                                   </Badge>
                                 )}
@@ -693,6 +753,20 @@ export function RegistryStudioPage() {
                                   <Edit3 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                                   <span>{t('common.edit')}</span>
                                 </Button>
+
+                                {parsed && getModuleAdapter(parsed.moduleType).capabilities.edit && (
+                                  <button
+                                    type="button"
+                                    title={t('registry.actions.openInEditor')}
+                                    aria-label={t('registry.actions.openInEditor')}
+                                    onClick={() =>
+                                      void handleOpenRegisteredEntryInEditor(entry, parsed.moduleType)
+                                    }
+                                    className="inline-flex size-9 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--accent-primary)] cursor-pointer"
+                                  >
+                                    <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                                  </button>
+                                )}
 
                                 <button
                                   type="button"
@@ -748,7 +822,12 @@ export function RegistryStudioPage() {
 
                         <div className="flex flex-wrap gap-1.5">
                           {parsed && (
-                            <Badge tone="accent">{t(`moduleTypes.${parsed.moduleType}`)}</Badge>
+                            <Badge tone={parsed.moduleType === 'bundle' ? 'info' : 'accent'}>
+                              {parsed.moduleType === 'bundle' && (
+                                <Archive className="size-3" strokeWidth={1.75} aria-hidden="true" />
+                              )}
+                              {t(`moduleTypes.${parsed.moduleType}`)}
+                            </Badge>
                           )}
                           {entry.language_code && (
                             <Badge>{entry.language_code}</Badge>
@@ -770,6 +849,19 @@ export function RegistryStudioPage() {
                             <Edit3 className="size-4" strokeWidth={1.75} aria-hidden="true" />
                             <span>{t('common.edit')}</span>
                           </Button>
+                          {parsed && getModuleAdapter(parsed.moduleType).capabilities.edit && (
+                            <Button
+                              variant="ghost"
+                              iconPosition="leading"
+                              onClick={() =>
+                                void handleOpenRegisteredEntryInEditor(entry, parsed.moduleType)
+                              }
+                              className="flex-1"
+                            >
+                              <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                              <span>{t('registry.actions.openInEditor')}</span>
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             iconPosition="leading"
@@ -843,7 +935,12 @@ export function RegistryStudioPage() {
                               {file.name}
                             </span>
                             {parsed && (
-                              <Badge tone="accent">{t(`moduleTypes.${parsed.moduleType}`)}</Badge>
+                              <Badge tone={parsed.moduleType === 'bundle' ? 'info' : 'accent'}>
+                                {parsed.moduleType === 'bundle' && (
+                                  <Archive className="size-3" strokeWidth={1.75} aria-hidden="true" />
+                                )}
+                                {t(`moduleTypes.${parsed.moduleType}`)}
+                              </Badge>
                             )}
                             <Badge tone={isRegistered ? 'success' : 'warning'}>
                               {isRegistered ? t('registry.registeredLabel') : t('registry.orphanLabel')}
@@ -855,6 +952,17 @@ export function RegistryStudioPage() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {parsed && getModuleAdapter(parsed.moduleType).capabilities.edit && (
+                            <Button
+                              variant="secondary"
+                              iconPosition="leading"
+                              disabled={isBusy}
+                              onClick={() => void handleOpenFileInEditor(file, parsed.moduleType)}
+                            >
+                              <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                              <span>{t('registry.actions.openInEditor')}</span>
+                            </Button>
+                          )}
                           <Button
                             variant="secondary"
                             iconPosition="leading"

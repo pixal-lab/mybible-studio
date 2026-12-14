@@ -245,6 +245,7 @@
     },
     "actions": {
       "inspect": "Inspect",
+      "openInEditor": "Open in editor",
       "edit": "Edit entry",
       "createFolderHint": "If the folder does not exist in Dropbox yet, it will be created automatically.",
       "createDescPlaceholder": "e.g. My study modules",
@@ -728,6 +729,7 @@
     "entriesAdded": "Added {{count}} file(s) to bundle",
     "loadError": "Error processing file",
     "downloadSuccess": "Bundle downloaded",
+    "overlapWarningTitle": "Modules already published individually in {{registry}}:",
     "actions": {
       "new": "New bundle",
       "addLocal": "Add files",

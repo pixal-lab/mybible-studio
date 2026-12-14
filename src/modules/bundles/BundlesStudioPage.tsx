@@ -131,6 +131,28 @@ export function BundlesStudioPage() {
     [doc.entries],
   );
 
+  const overlappingRegistryModules = useMemo(() => {
+    if (!activeRegistry) return [];
+    const registryStandalone = new Map<string, string>();
+    for (const mod of activeRegistry.data.modules) {
+      if (/\.bundle(\.zip)?$/i.test(mod.file_name)) continue;
+      const stem = mod.file_name.replace(/\.(zip|sqlite3)$/i, '').toLowerCase();
+      registryStandalone.set(stem, mod.file_name);
+    }
+
+    const overlaps: string[] = [];
+    for (const entry of doc.entries) {
+      if (entry.category !== 'sqlite') continue;
+      const base = normalizeBundleEntryPath(entry.path).split('/').pop() ?? '';
+      const stem = base.replace(/\.sqlite3$/i, '').toLowerCase();
+      const matched = registryStandalone.get(stem);
+      if (matched) {
+        overlaps.push(matched);
+      }
+    }
+    return Array.from(new Set(overlaps));
+  }, [activeRegistry, doc.entries]);
+
   const handleLocalFiles = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
@@ -431,6 +453,26 @@ export function BundlesStudioPage() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* Registry overlap warning */}
+      {overlappingRegistryModules.length > 0 && (
+        <section className="flex items-start gap-2.5 rounded-2xl border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-4 text-xs text-[var(--text-primary)]">
+          <AlertTriangle
+            className="mt-0.5 size-4 shrink-0 text-[var(--status-warning)]"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              {t('bundles.overlapWarningTitle', {
+                registry: activeRegistry?.data.file_name ?? '',
+              })}
+            </p>
+            <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+              {overlappingRegistryModules.join(', ')}
+            </p>
+          </div>
         </section>
       )}
 

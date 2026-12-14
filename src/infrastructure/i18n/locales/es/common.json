@@ -245,6 +245,7 @@
     },
     "actions": {
       "inspect": "Inspeccionar",
+      "openInEditor": "Abrir en editor",
       "edit": "Editar entrada",
       "createFolderHint": "Si la carpeta aún no existe en tu Dropbox, se creará automáticamente.",
       "createDescPlaceholder": "Ej. Mis módulos de estudio",
@@ -728,6 +729,7 @@
     "entriesAdded": "Se agregaron {{count}} archivo(s) al bundle",
     "loadError": "Error al procesar el archivo",
     "downloadSuccess": "Bundle descargado",
+    "overlapWarningTitle": "Módulos ya publicados individualmente en {{registry}}:",
     "actions": {
       "new": "Nuevo bundle",
       "addLocal": "Agregar archivos",
