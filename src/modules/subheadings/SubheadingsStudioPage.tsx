@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import { publishModuleToRegistry } from '@/application/services/modulePackageService';
 import {
   compileSubheadingsPackage,
+  compileSubheadingsSqliteBytes,
   loadSubheadingsFromBytes,
 } from '@/application/services/subheadingsPackageService';
 import { dropboxClient, useSessionStore } from '@/application/stores/useSessionStore';
@@ -47,6 +48,7 @@ import {
   useDropboxFilesQuery,
   useStorageErrorMessage,
 } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
+import { SubheadingsMetadataPanel } from '@/modules/subheadings/components/SubheadingsMetadataPanel';
 import { GenericPublishPipelineModal } from '@/ui/components/GenericPublishPipelineModal';
 import { ActionMenu, type ActionMenuItem } from '@/ui/primitives/ActionMenu';
 import { Badge } from '@/ui/primitives/Badge';
@@ -54,6 +56,8 @@ import { Button } from '@/ui/primitives/Button';
 import { ModalDialog } from '@/ui/primitives/ModalDialog';
 
 type SubheadingsTab = 'editor' | 'metadata';
+
+const PAGE_SIZE = 50;
 
 export function SubheadingsStudioPage() {
   const { t, i18n } = useTranslation();
@@ -73,12 +77,26 @@ export function SubheadingsStudioPage() {
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<SubheadingsTab>('editor');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [loadingFilePath, setLoadingFilePath] = useState<string | null>(null);
+  const [isCompiling, setIsCompiling] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [rawJsonImport, setRawJsonImport] = useState('');
+
+  // Stable React keys per entry object without polluting domain types
+  const entryKeysRef = useRef(new WeakMap<SubheadingEntry, string>());
+  const nextEntryKeyRef = useRef(1);
+  const getEntryKey = (entry: SubheadingEntry): string => {
+    let key = entryKeysRef.current.get(entry);
+    if (!key) {
+      key = `sub-${nextEntryKeyRef.current++}`;
+      entryKeysRef.current.set(entry, key);
+    }
+    return key;
+  };
 
   // Cross-ref <x>book ch:v</x> modal target row index
   const [xRefRowIndex, setXRefRowIndex] = useState<number | null>(null);
@@ -86,14 +104,24 @@ export function SubheadingsStudioPage() {
   const [xRefChapter, setXRefChapter] = useState(1);
   const [xRefVerse, setXRefVerse] = useState(1);
 
+  const isUnmountedRef = useRef(false);
+  const pendingConsumedRef = useRef(false);
+
   useEffect(() => {
-    let cancelled = false;
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (pendingSubheadings) {
+      pendingConsumedRef.current = true;
       const payload = pendingSubheadings;
       setPendingSubheadings(null);
       void loadSubheadingsFromBytes(payload.fileName, payload.bytes)
         .then((loaded) => {
-          if (!cancelled) {
+          if (!isUnmountedRef.current) {
             setDoc(loaded);
             pushToast({
               tone: 'success',
@@ -103,7 +131,7 @@ export function SubheadingsStudioPage() {
           }
         })
         .catch((err) => {
-          if (!cancelled) {
+          if (!isUnmountedRef.current) {
             pushToast({
               tone: 'error',
               title: t('subheadings.loadError'),
@@ -112,27 +140,23 @@ export function SubheadingsStudioPage() {
           }
         })
         .finally(() => {
-          if (!cancelled) setDraftHydrated(true);
+          if (!isUnmountedRef.current) setDraftHydrated(true);
         });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
+
+    if (pendingConsumedRef.current || draftHydrated) return;
 
     void loadModuleDraft<SubheadingsDocument>('subheadings', 'current')
       .then((draft) => {
-        if (cancelled || !draft?.payload) return;
+        if (isUnmountedRef.current || pendingConsumedRef.current || !draft?.payload) return;
         setDoc(draft.payload);
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setDraftHydrated(true);
+        if (!isUnmountedRef.current) setDraftHydrated(true);
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pendingSubheadings, setPendingSubheadings, pushToast, t, formatError]);
+  }, [draftHydrated, pendingSubheadings, setPendingSubheadings, pushToast, t, formatError]);
 
   useEffect(() => {
     if (!draftHydrated) return;
@@ -146,6 +170,23 @@ export function SubheadingsStudioPage() {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [doc, draftHydrated]);
+
+  const cloudSubheadingsFiles = useMemo(
+    () =>
+      (dropboxFilesQuery.data ?? [])
+        .filter((f) => {
+          if (f.tag !== 'file') return false;
+          const lower = f.name.toLowerCase();
+          return (
+            lower.endsWith('.subheadings.zip') ||
+            lower.endsWith('.subheadings.sqlite3') ||
+            lower.endsWith('.zip') ||
+            lower.endsWith('.sqlite3')
+          );
+        })
+        .sort((a, b) => a.pathDisplay.localeCompare(b.pathDisplay)),
+    [dropboxFilesQuery.data],
+  );
 
   const validation = useMemo(() => validateSubheadingsDocument(doc), [doc]);
 
@@ -165,10 +206,26 @@ export function SubheadingsStudioPage() {
       });
   }, [doc.entries, searchQuery, lang]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedEntries = useMemo(
+    () =>
+      filteredEntries.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filteredEntries, currentPage],
+  );
+
   const updateEntry = (idx: number, patch: Partial<SubheadingEntry>) => {
     setDoc((prev) => ({
       ...prev,
-      entries: prev.entries.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+      entries: prev.entries.map((item, i) => {
+        if (i !== idx) return item;
+        const next = { ...item, ...patch };
+        const existingKey = entryKeysRef.current.get(item);
+        if (existingKey) {
+          entryKeysRef.current.set(next, existingKey);
+        }
+        return next;
+      }),
     }));
   };
 
@@ -190,6 +247,7 @@ export function SubheadingsStudioPage() {
           subheading: '',
         };
     setDoc((prev) => ({ ...prev, entries: [...prev.entries, nextEntry] }));
+    setPage(Math.ceil((doc.entries.length + 1) / PAGE_SIZE));
   };
 
   const removeEntry = (idx: number) => {
@@ -253,6 +311,7 @@ export function SubheadingsStudioPage() {
       pushToast({ tone: 'error', title: t('subheadings.publish.validationFailed') });
       return;
     }
+    setIsCompiling(true);
     try {
       const compiled = await compileSubheadingsPackage(doc);
       const blob = new Blob([new Uint8Array(compiled.zipBytes)], { type: 'application/zip' });
@@ -273,6 +332,8 @@ export function SubheadingsStudioPage() {
         title: t('subheadings.loadError'),
         description: formatError(err),
       });
+    } finally {
+      setIsCompiling(false);
     }
   };
 
@@ -281,6 +342,7 @@ export function SubheadingsStudioPage() {
       pushToast({ tone: 'error', title: t('subheadings.publish.validationFailed') });
       return;
     }
+    setIsCompiling(true);
     try {
       const compiled = await compileSubheadingsPackage(doc);
       enqueueBundleEntry({
@@ -294,6 +356,8 @@ export function SubheadingsStudioPage() {
         title: t('subheadings.loadError'),
         description: formatError(err),
       });
+    } finally {
+      setIsCompiling(false);
     }
   };
 
@@ -308,7 +372,13 @@ export function SubheadingsStudioPage() {
   const handleApplyJsonImport = () => {
     try {
       const imported = parseSubheadingsFromJson(rawJsonImport);
-      if (imported.length === 0) return;
+      if (imported.length === 0) {
+        pushToast({
+          tone: 'warning',
+          title: t('subheadings.importEmpty'),
+        });
+        return;
+      }
       setDoc((prev) => ({ ...prev, entries: imported }));
       setRawJsonImport('');
       setImportOpen(false);
@@ -361,14 +431,14 @@ export function SubheadingsStudioPage() {
       id: 'download-zip',
       label: t('subheadings.actions.downloadZip'),
       icon: <Download className="size-4" aria-hidden="true" />,
-      disabled: !validation.valid,
+      disabled: isCompiling || !validation.valid,
       onSelect: () => void handleDownloadZip(),
     },
     {
       id: 'add-to-bundle',
       label: t('bundles.actions.addFromEditor'),
       icon: <Archive className="size-4" aria-hidden="true" />,
-      disabled: !validation.valid,
+      disabled: isCompiling || !validation.valid,
       onSelect: () => void handleAddToBundle(),
     },
   ];
@@ -379,8 +449,9 @@ export function SubheadingsStudioPage() {
         ref={fileInputRef}
         type="file"
         accept=".sqlite3,.SQLite3,.zip"
+        aria-label={t('subheadings.actions.openLocal')}
         onChange={(e) => void handleLocalFileChange(e)}
-        className="hidden"
+        className="sr-only"
       />
 
       {/* Header */}
@@ -496,7 +567,10 @@ export function SubheadingsStudioPage() {
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder={t('subheadings.searchPlaceholder')}
               className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-base sm:text-sm"
             />
@@ -514,16 +588,16 @@ export function SubheadingsStudioPage() {
           </div>
 
           <div className="space-y-3">
-            {filteredEntries.map(({ entry, idx }) => (
+            {paginatedEntries.map(({ entry, idx }) => (
               <div
-                key={`sub-${idx}`}
+                key={getEntryKey(entry)}
                 className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] p-3 md:grid-cols-12 md:items-center"
               >
                 <div className="md:col-span-3">
                   <BookCombobox
                     value={entry.book_number}
                     lang={lang}
-                    ariaLabel={t('app.nav.subheadings')}
+                    ariaLabel={t('plans.columns.book')}
                     onChange={(bookNumber) => updateEntry(idx, { book_number: bookNumber })}
                   />
                 </div>
@@ -615,167 +689,48 @@ export function SubheadingsStudioPage() {
             ))}
           </div>
 
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-secondary)]">
+              <span className="tabular-nums">
+                {t('common.pagination.pageOf', {
+                  page: currentPage,
+                  total: totalPages,
+                  count: filteredEntries.length,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('common.pagination.prev')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  {t('common.pagination.next')}
+                </Button>
+              </div>
+            </div>
+          )}
+
           <Button variant="secondary" iconPosition="leading" onClick={addEntry}>
             <Plus className="size-4" aria-hidden="true" />
             <span>{t('subheadings.actions.addEntry')}</span>
           </Button>
         </section>
       ) : (
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:grid-cols-2 sm:p-5">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sub-abbr"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.abbreviation')}
-            </label>
-            <input
-              id="sub-abbr"
-              type="text"
-              value={doc.abbreviation}
-              onChange={(e) => setDoc((prev) => ({ ...prev, abbreviation: e.target.value }))}
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sub-lang"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.language')}
-            </label>
-            <input
-              id="sub-lang"
-              type="text"
-              value={doc.info.language ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({ ...prev, info: { ...prev.info, language: e.target.value } }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <label
-              htmlFor="sub-desc"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.description')}
-            </label>
-            <input
-              id="sub-desc"
-              type="text"
-              value={doc.info.description ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, description: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sub-color-day"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.fontColorDay')}
-            </label>
-            <input
-              id="sub-color-day"
-              type="text"
-              placeholder="#1A365D"
-              value={doc.info.font_color_day ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, font_color_day: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sub-color-night"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.fontColorNight')}
-            </label>
-            <input
-              id="sub-color-night"
-              type="text"
-              placeholder="#90CDF4"
-              value={doc.info.font_color_night ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, font_color_night: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="sub-font-size"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('subheadings.meta.fontSize')}
-            </label>
-            <input
-              id="sub-font-size"
-              type="text"
-              placeholder="+1 / 16"
-              value={doc.info.font_size ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({ ...prev, info: { ...prev.info, font_size: e.target.value } }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-4 pt-5">
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={doc.info.font_bold === 'true'}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    info: { ...prev.info, font_bold: e.target.checked ? 'true' : 'false' },
-                  }))
-                }
-              />
-              <span>{t('subheadings.meta.fontBold')}</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={doc.info.font_italic === 'true'}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    info: { ...prev.info, font_italic: e.target.checked ? 'true' : 'false' },
-                  }))
-                }
-              />
-              <span>{t('subheadings.meta.fontItalic')}</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={doc.info.right_to_left === 'true'}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    info: { ...prev.info, right_to_left: e.target.checked ? 'true' : 'false' },
-                  }))
-                }
-              />
-              <span>{t('subheadings.meta.rtl')}</span>
-            </label>
-          </div>
-        </section>
+        <SubheadingsMetadataPanel
+          abbreviation={doc.abbreviation}
+          info={doc.info}
+          onAbbreviationChange={(abbreviation) => setDoc((prev) => ({ ...prev, abbreviation }))}
+          onInfoChange={(patch) =>
+            setDoc((prev) => ({ ...prev, info: { ...prev.info, ...patch } }))
+          }
+        />
       )}
 
       {/* Insert <x>book chapter:verse</x> modal */}
@@ -866,7 +821,7 @@ export function SubheadingsStudioPage() {
       <DropboxModulePickerModal
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        files={dropboxFilesQuery.data ?? []}
+        files={cloudSubheadingsFiles}
         loadingFilePath={loadingFilePath}
         onPick={handlePickFromDropbox}
       />
@@ -893,7 +848,7 @@ export function SubheadingsStudioPage() {
                 throw new Error(t('subheadings.publish.validationFailed'));
               }
             },
-            compileSqlite: async () => (await compileSubheadingsPackage(doc)).sqliteBytes,
+            compileSqlite: () => compileSubheadingsSqliteBytes(doc),
             onStepChange,
           });
           return {

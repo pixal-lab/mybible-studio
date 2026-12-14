@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   compileCrossReferencesPackage,
+  compileCrossReferencesSqliteBytes,
   loadCrossReferencesFromBytes,
 } from '@/application/services/crossReferencesPackageService';
 import { publishModuleToRegistry } from '@/application/services/modulePackageService';
@@ -40,6 +41,7 @@ import {
   loadModuleDraft,
   saveModuleDraft,
 } from '@/infrastructure/persistence/moduleDrafts';
+import { CrossReferencesMetadataPanel } from '@/modules/crossreferences/components/CrossReferencesMetadataPanel';
 import { DropboxModulePickerModal } from '@/modules/inspector/components/InspectorModals';
 import { BookCombobox } from '@/modules/plans/components/BookCombobox';
 import {
@@ -53,6 +55,8 @@ import { Button } from '@/ui/primitives/Button';
 import { ModalDialog } from '@/ui/primitives/ModalDialog';
 
 type CrossRefTab = 'editor' | 'metadata';
+
+const PAGE_SIZE = 50;
 
 export function CrossReferencesStudioPage() {
   const { t, i18n } = useTranslation();
@@ -74,21 +78,45 @@ export function CrossReferencesStudioPage() {
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<CrossRefTab>('editor');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [loadingFilePath, setLoadingFilePath] = useState<string | null>(null);
+  const [isCompiling, setIsCompiling] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [rawJsonImport, setRawJsonImport] = useState('');
 
+  // Stable React keys per entry object without polluting domain types
+  const entryKeysRef = useRef(new WeakMap<CrossReferenceEntry, string>());
+  const nextEntryKeyRef = useRef(1);
+  const getEntryKey = (entry: CrossReferenceEntry): string => {
+    let key = entryKeysRef.current.get(entry);
+    if (!key) {
+      key = `xref-${nextEntryKeyRef.current++}`;
+      entryKeysRef.current.set(entry, key);
+    }
+    return key;
+  };
+
+  const isUnmountedRef = useRef(false);
+  const pendingConsumedRef = useRef(false);
+
   useEffect(() => {
-    let cancelled = false;
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (pendingCrossReferences) {
+      pendingConsumedRef.current = true;
       const payload = pendingCrossReferences;
       setPendingCrossReferences(null);
       void loadCrossReferencesFromBytes(payload.fileName, payload.bytes)
         .then((loaded) => {
-          if (!cancelled) {
+          if (!isUnmountedRef.current) {
             setDoc(loaded);
             pushToast({
               tone: 'success',
@@ -98,7 +126,7 @@ export function CrossReferencesStudioPage() {
           }
         })
         .catch((err) => {
-          if (!cancelled) {
+          if (!isUnmountedRef.current) {
             pushToast({
               tone: 'error',
               title: t('crossrefs.loadError'),
@@ -107,27 +135,23 @@ export function CrossReferencesStudioPage() {
           }
         })
         .finally(() => {
-          if (!cancelled) setDraftHydrated(true);
+          if (!isUnmountedRef.current) setDraftHydrated(true);
         });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
+
+    if (pendingConsumedRef.current || draftHydrated) return;
 
     void loadModuleDraft<CrossReferencesDocument>('crossreferences', 'current')
       .then((draft) => {
-        if (cancelled || !draft?.payload) return;
+        if (isUnmountedRef.current || pendingConsumedRef.current || !draft?.payload) return;
         setDoc(draft.payload);
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setDraftHydrated(true);
+        if (!isUnmountedRef.current) setDraftHydrated(true);
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pendingCrossReferences, setPendingCrossReferences, pushToast, t, formatError]);
+  }, [draftHydrated, pendingCrossReferences, setPendingCrossReferences, pushToast, t, formatError]);
 
   useEffect(() => {
     if (!draftHydrated) return;
@@ -141,6 +165,23 @@ export function CrossReferencesStudioPage() {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [doc, draftHydrated]);
+
+  const cloudCrossRefsFiles = useMemo(
+    () =>
+      (dropboxFilesQuery.data ?? [])
+        .filter((f) => {
+          if (f.tag !== 'file') return false;
+          const lower = f.name.toLowerCase();
+          return (
+            lower.endsWith('.crossreferences.zip') ||
+            lower.endsWith('.crossreferences.sqlite3') ||
+            lower.endsWith('.zip') ||
+            lower.endsWith('.sqlite3')
+          );
+        })
+        .sort((a, b) => a.pathDisplay.localeCompare(b.pathDisplay)),
+    [dropboxFilesQuery.data],
+  );
 
   const validation = useMemo(() => validateCrossReferencesDocument(doc), [doc]);
 
@@ -163,10 +204,26 @@ export function CrossReferencesStudioPage() {
       });
   }, [doc.entries, searchQuery, lang]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredEntries.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedEntries = useMemo(
+    () =>
+      filteredEntries.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filteredEntries, currentPage],
+  );
+
   const updateEntry = (idx: number, patch: Partial<CrossReferenceEntry>) => {
     setDoc((prev) => ({
       ...prev,
-      entries: prev.entries.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+      entries: prev.entries.map((item, i) => {
+        if (i !== idx) return item;
+        const next = { ...item, ...patch };
+        const existingKey = entryKeysRef.current.get(item);
+        if (existingKey) {
+          entryKeysRef.current.set(next, existingKey);
+        }
+        return next;
+      }),
     }));
   };
 
@@ -186,6 +243,7 @@ export function CrossReferencesStudioPage() {
           votes: 100,
         };
     setDoc((prev) => ({ ...prev, entries: [...prev.entries, nextEntry] }));
+    setPage(Math.ceil((doc.entries.length + 1) / PAGE_SIZE));
   };
 
   const removeEntry = (idx: number) => {
@@ -249,6 +307,7 @@ export function CrossReferencesStudioPage() {
       pushToast({ tone: 'error', title: t('crossrefs.publish.validationFailed') });
       return;
     }
+    setIsCompiling(true);
     try {
       const compiled = await compileCrossReferencesPackage(doc);
       const blob = new Blob([new Uint8Array(compiled.zipBytes)], { type: 'application/zip' });
@@ -269,6 +328,8 @@ export function CrossReferencesStudioPage() {
         title: t('crossrefs.loadError'),
         description: formatError(err),
       });
+    } finally {
+      setIsCompiling(false);
     }
   };
 
@@ -277,6 +338,7 @@ export function CrossReferencesStudioPage() {
       pushToast({ tone: 'error', title: t('crossrefs.publish.validationFailed') });
       return;
     }
+    setIsCompiling(true);
     try {
       const compiled = await compileCrossReferencesPackage(doc);
       enqueueBundleEntry({
@@ -290,13 +352,21 @@ export function CrossReferencesStudioPage() {
         title: t('crossrefs.loadError'),
         description: formatError(err),
       });
+    } finally {
+      setIsCompiling(false);
     }
   };
 
   const handleApplyJsonImport = () => {
     try {
       const imported = parseCrossReferencesFromJson(rawJsonImport);
-      if (imported.length === 0) return;
+      if (imported.length === 0) {
+        pushToast({
+          tone: 'warning',
+          title: t('crossrefs.importEmpty'),
+        });
+        return;
+      }
       setDoc((prev) => ({ ...prev, entries: imported }));
       setRawJsonImport('');
       setImportOpen(false);
@@ -349,14 +419,14 @@ export function CrossReferencesStudioPage() {
       id: 'download-zip',
       label: t('crossrefs.actions.downloadZip'),
       icon: <Download className="size-4" aria-hidden="true" />,
-      disabled: !validation.valid,
+      disabled: isCompiling || !validation.valid,
       onSelect: () => void handleDownloadZip(),
     },
     {
       id: 'add-to-bundle',
       label: t('bundles.actions.addFromEditor'),
       icon: <Archive className="size-4" aria-hidden="true" />,
-      disabled: !validation.valid,
+      disabled: isCompiling || !validation.valid,
       onSelect: () => void handleAddToBundle(),
     },
   ];
@@ -367,8 +437,9 @@ export function CrossReferencesStudioPage() {
         ref={fileInputRef}
         type="file"
         accept=".sqlite3,.SQLite3,.zip"
+        aria-label={t('crossrefs.actions.openLocal')}
         onChange={(e) => void handleLocalFileChange(e)}
-        className="hidden"
+        className="sr-only"
       />
 
       {/* Header */}
@@ -480,16 +551,19 @@ export function CrossReferencesStudioPage() {
             <input
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder={t('crossrefs.searchPlaceholder')}
               className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-base sm:text-sm"
             />
           </div>
 
           <div className="space-y-3">
-            {filteredEntries.map(({ entry, idx }) => (
+            {paginatedEntries.map(({ entry, idx }) => (
               <div
-                key={`xref-${idx}`}
+                key={getEntryKey(entry)}
                 className="space-y-3 rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] p-3"
               >
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
@@ -669,107 +743,48 @@ export function CrossReferencesStudioPage() {
             ))}
           </div>
 
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--text-secondary)]">
+              <span className="tabular-nums">
+                {t('common.pagination.pageOf', {
+                  page: currentPage,
+                  total: totalPages,
+                  count: filteredEntries.length,
+                })}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('common.pagination.prev')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  {t('common.pagination.next')}
+                </Button>
+              </div>
+            </div>
+          )}
+
           <Button variant="secondary" iconPosition="leading" onClick={addEntry}>
             <Plus className="size-4" aria-hidden="true" />
             <span>{t('crossrefs.actions.addEntry')}</span>
           </Button>
         </section>
       ) : (
-        <section className="grid grid-cols-1 gap-4 rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 sm:grid-cols-2 sm:p-5">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="xref-abbr"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('crossrefs.meta.abbreviation')}
-            </label>
-            <input
-              id="xref-abbr"
-              type="text"
-              value={doc.abbreviation}
-              onChange={(e) => setDoc((prev) => ({ ...prev, abbreviation: e.target.value }))}
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="xref-desc"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('crossrefs.meta.description')}
-            </label>
-            <input
-              id="xref-desc"
-              type="text"
-              value={doc.info.description ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, description: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="xref-desc-es"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('crossrefs.meta.descriptionEs')}
-            </label>
-            <input
-              id="xref-desc-es"
-              type="text"
-              value={doc.info.description_es ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, description_es: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="xref-desc-en"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              {t('crossrefs.meta.descriptionEn')}
-            </label>
-            <input
-              id="xref-desc-en"
-              type="text"
-              value={doc.info.description_en ?? ''}
-              onChange={(e) =>
-                setDoc((prev) => ({
-                  ...prev,
-                  info: { ...prev.info, description_en: e.target.value },
-                }))
-              }
-              className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <div className="sm:col-span-2 pt-2">
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                checked={doc.info.requires_reverse_processing === 'true'}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    info: {
-                      ...prev.info,
-                      requires_reverse_processing: e.target.checked ? 'true' : 'false',
-                    },
-                  }))
-                }
-              />
-              <span>{t('crossrefs.meta.reverseProcessing')}</span>
-            </label>
-          </div>
-        </section>
+        <CrossReferencesMetadataPanel
+          abbreviation={doc.abbreviation}
+          info={doc.info}
+          onAbbreviationChange={(abbreviation) => setDoc((prev) => ({ ...prev, abbreviation }))}
+          onInfoChange={(patch) =>
+            setDoc((prev) => ({ ...prev, info: { ...prev.info, ...patch } }))
+          }
+        />
       )}
 
       {/* JSON import modal */}
@@ -806,7 +821,7 @@ export function CrossReferencesStudioPage() {
       <DropboxModulePickerModal
         open={pickerOpen}
         onOpenChange={setPickerOpen}
-        files={dropboxFilesQuery.data ?? []}
+        files={cloudCrossRefsFiles}
         loadingFilePath={loadingFilePath}
         onPick={handlePickFromDropbox}
       />
@@ -834,7 +849,7 @@ export function CrossReferencesStudioPage() {
                 throw new Error(t('crossrefs.publish.validationFailed'));
               }
             },
-            compileSqlite: async () => (await compileCrossReferencesPackage(doc)).sqliteBytes,
+            compileSqlite: () => compileCrossReferencesSqliteBytes(doc),
             onStepChange,
           });
           return {
