@@ -1,25 +1,6 @@
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import {
-  AlertCircle,
-  BookOpen,
-  CheckCircle2,
-  CloudUpload,
-  FileJson2,
-  FileText,
-  Loader2,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, FileJson2, FileText } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { compileDevotionsPackage } from '@/application/services/devotionsPackageService';
-import {
-  publishModuleToRegistry,
-  type PublishPipelineStepId,
-  type PublishPipelineStepStatus,
-} from '@/application/services/modulePackageService';
-import { dropboxClient } from '@/application/stores/useSessionStore';
-import { useToastStore } from '@/application/stores/useToastStore';
-import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
 import { PROTOCANONICAL_BOOKS } from '@/domain/mybible/bibleCatalog';
 import {
   buildBibleHref,
@@ -27,13 +8,9 @@ import {
   buildDictionaryHref,
   parseDevotionsFromJson,
   parseDevotionsFromStructuredText,
-  validateDevotionsDocument,
-  type DevotionsDocument,
   type DevotionsImportResult,
 } from '@/domain/mybible/devotionsSchema';
 import { BookCombobox } from '@/modules/plans/components/BookCombobox';
-import { useStorageErrorMessage } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
-import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
 import { ModalDialog } from '@/ui/primitives/ModalDialog';
 
@@ -44,6 +21,15 @@ interface BibleLinkModalProps {
 }
 
 type MyBibleLinkKind = 'bible' | 'dictionary' | 'commentary';
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalProps) {
   const { t, i18n } = useTranslation();
@@ -101,8 +87,8 @@ export function BibleLinkModal({ open, onOpenChange, onInsert }: BibleLinkModalP
       const ev = endVerse.trim() ? Number(endVerse) : null;
       href = buildBibleHref(bookNumber, Math.max(1, chapter), sv, ev);
     }
-    const text = label.trim() || defaultLabel;
-    onInsert(`<a href="${href}">${text}</a>`);
+    const text = escapeHtmlText(label.trim() || defaultLabel);
+    onInsert(`<a href="${escapeHtmlText(href)}">${text}</a>`);
     onOpenChange(false);
   };
 
@@ -345,225 +331,6 @@ export function DevotionsImportModal({
           >
             {t('devotions.importModal.apply', { count: preview?.entries.length ?? 0 })}
           </Button>
-        </div>
-      </div>
-    </ModalDialog>
-  );
-}
-
-interface PublishDevotionsPipelineModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  doc: DevotionsDocument;
-}
-
-const PIPELINE_STEPS: readonly PublishPipelineStepId[] = [
-  'validate',
-  'sqlite',
-  'zip',
-  'upload',
-  'registry',
-];
-
-export function PublishDevotionsPipelineModal({
-  open,
-  onOpenChange,
-  doc,
-}: PublishDevotionsPipelineModalProps) {
-  const { t } = useTranslation();
-  const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
-  const setActiveRegistry = useWorkspaceStore((s) => s.setActiveRegistry);
-  const pushToast = useToastStore((s) => s.push);
-  const formatError = useStorageErrorMessage();
-
-  const pipelineRef = useRef<HTMLDivElement>(null);
-  const [updateInfo, setUpdateInfo] = useState('');
-  const [running, setRunning] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [stepStates, setStepStates] = useState<
-    Record<PublishPipelineStepId, PublishPipelineStepStatus>
-  >({
-    validate: 'pending',
-    sqlite: 'pending',
-    zip: 'pending',
-    upload: 'pending',
-    registry: 'pending',
-  });
-
-  useEffect(() => {
-    if (open) {
-      setCompleted(false);
-      setErrorMessage(null);
-      setStepStates({
-        validate: 'pending',
-        sqlite: 'pending',
-        zip: 'pending',
-        upload: 'pending',
-        registry: 'pending',
-      });
-    }
-  }, [open]);
-
-  useGSAP(
-    () => {
-      if (!open || !pipelineRef.current) return;
-      const mm = gsap.matchMedia();
-      mm.add({ reduceMotion: '(prefers-reduced-motion: reduce)' }, (context) => {
-        const reduce = context.conditions?.reduceMotion ?? false;
-        const rows = gsap.utils.toArray<HTMLElement>('.dev-pipeline-step-row');
-        if (rows.length === 0) return;
-
-        const tl = gsap.timeline();
-        tl.fromTo(
-          rows,
-          { autoAlpha: reduce ? 1 : 0, x: reduce ? 0 : -10 },
-          {
-            autoAlpha: 1,
-            x: 0,
-            duration: reduce ? 0.01 : 0.25,
-            stagger: reduce ? 0 : 0.05,
-            ease: 'power2.out',
-            clearProps: 'transform',
-          },
-        );
-      });
-      return () => mm.revert();
-    },
-    { scope: pipelineRef, dependencies: [open] },
-  );
-
-  const handlePublish = async () => {
-    if (!activeRegistry) return;
-    setRunning(true);
-    setCompleted(false);
-    setErrorMessage(null);
-
-    try {
-      const description =
-        doc.info.description?.trim() || `${doc.abbreviation}.devotions.zip`;
-
-      const result = await publishModuleToRegistry({
-        moduleType: 'devotions',
-        abbreviation: doc.abbreviation,
-        description,
-        languageCode: doc.info.language ?? 'es',
-        updateInfo,
-        activeRegistry,
-        storage: dropboxClient,
-        validate: () => {
-          const validation = validateDevotionsDocument(doc);
-          if (!validation.valid) {
-            throw new Error(t('devotions.publish.validationFailed'));
-          }
-        },
-        compileSqlite: async () => (await compileDevotionsPackage(doc)).sqliteBytes,
-        onStepChange: (id, status) => {
-          setStepStates((prev) => ({ ...prev, [id]: status }));
-        },
-      });
-
-      setActiveRegistry({
-        path: activeRegistry.path,
-        rev: result.newRev,
-        data: result.updatedRegistryData,
-        isDirty: false,
-      });
-      setCompleted(true);
-      pushToast({
-        tone: 'success',
-        title: t('devotions.publish.successTitle'),
-        description: result.compiled.zipFileName,
-      });
-    } catch (err) {
-      setErrorMessage(formatError(err));
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  return (
-    <ModalDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t('devotions.publish.title')}
-      description={t('devotions.publish.description', {
-        registry: activeRegistry?.data.file_name ?? '',
-      })}
-      maxWidthClass="max-w-lg"
-    >
-      <div ref={pipelineRef} className="space-y-4">
-        <div>
-          <label
-            htmlFor="devotions-publish-update-info"
-            className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
-          >
-            {t('plans.publish.updateInfoLabel')}
-          </label>
-          <input
-            id="devotions-publish-update-info"
-            type="text"
-            value={updateInfo}
-            onChange={(e) => setUpdateInfo(e.target.value)}
-            placeholder={t('plans.publish.updateInfoPlaceholder')}
-            className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
-          />
-        </div>
-
-        <ol className="space-y-2">
-          {PIPELINE_STEPS.map((stepId, index) => {
-            const st = stepStates[stepId];
-            return (
-              <li
-                key={stepId}
-                className="dev-pipeline-step-row flex items-center justify-between rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-              >
-                <span className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
-                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[11px] font-bold tabular-nums">
-                    {index + 1}
-                  </span>
-                  {t(`devotions.publish.steps.${stepId}`)}
-                </span>
-                {st === 'active' && (
-                  <Loader2 className="size-4 animate-spin text-[var(--accent-primary)]" />
-                )}
-                {st === 'done' && (
-                  <CheckCircle2 className="size-4 text-[var(--status-success)]" />
-                )}
-                {st === 'error' && (
-                  <AlertCircle className="size-4 text-[var(--status-danger)]" />
-                )}
-                {st === 'pending' && <Badge tone="neutral">{t('plans.publish.pending')}</Badge>}
-              </li>
-            );
-          })}
-        </ol>
-
-        {errorMessage && (
-          <div className="rounded-xl border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 p-3 text-xs text-[var(--status-danger)]">
-            {errorMessage}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" disabled={running} onClick={() => onOpenChange(false)}>
-            {completed ? t('common.close') : t('common.cancel')}
-          </Button>
-          {!completed && (
-            <Button
-              variant="primary"
-              disabled={running || !activeRegistry}
-              iconPosition="leading"
-              onClick={() => void handlePublish()}
-            >
-              {running ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <CloudUpload className="size-4" aria-hidden="true" />
-              )}
-              <span>{t('plans.publish.start')}</span>
-            </Button>
-          )}
         </div>
       </div>
     </ModalDialog>

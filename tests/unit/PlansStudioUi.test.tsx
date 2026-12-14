@@ -87,7 +87,7 @@ describe('PlansStudioPage UI', () => {
     expect(screen.queryByRole('columnheader', { name: /Orden/i })).not.toBeInTheDocument();
 
     // Add reading on same day and verify reorder buttons appear
-    const sameDayBtns = screen.getAllByRole('button', { name: /\+ Mismo día/i });
+    const sameDayBtns = screen.getAllByRole('button', { name: /Mismo día/i });
     fireEvent.click(sameDayBtns[0]!);
     expect(screen.getByText(/2 lecturas/i)).toBeInTheDocument();
     expect(screen.getByText(/1 días/i)).toBeInTheDocument();

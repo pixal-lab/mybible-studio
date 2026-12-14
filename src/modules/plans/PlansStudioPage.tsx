@@ -146,34 +146,40 @@ export function PlansStudioPage() {
     [formatError, pushToast, t],
   );
 
+  const isUnmountedRef = useRef(false);
+  const pendingConsumedRef = useRef(false);
+
   useEffect(() => {
-    let cancelled = false;
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (pendingPlan) {
+      pendingConsumedRef.current = true;
       const payload = pendingPlan;
       setPendingPlan(null);
       void loadBytesIntoEditor(payload.fileName, payload.bytes).finally(() => {
-        if (!cancelled) setDraftHydrated(true);
+        if (!isUnmountedRef.current) setDraftHydrated(true);
       });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
+
+    if (pendingConsumedRef.current || draftHydrated) return;
 
     void loadModuleDraft<PlanDocument>('plan', 'current')
       .then((draft) => {
-        if (cancelled || !draft?.payload) return;
+        if (isUnmountedRef.current || pendingConsumedRef.current || !draft?.payload) return;
         setDoc(draft.payload);
         setVersification(getVersificationProfileFromInfo(draft.payload.info));
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setDraftHydrated(true);
+        if (!isUnmountedRef.current) setDraftHydrated(true);
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pendingPlan, setPendingPlan, loadBytesIntoEditor]);
+  }, [draftHydrated, pendingPlan, setPendingPlan, loadBytesIntoEditor]);
 
   // Debounced autosave draft to IndexedDB
   useEffect(() => {

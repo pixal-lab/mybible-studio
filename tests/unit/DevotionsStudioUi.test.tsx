@@ -2,8 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as devotionsPackageService from '@/application/services/devotionsPackageService';
+import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
 import i18n from '@/infrastructure/i18n/i18n';
+import * as moduleDrafts from '@/infrastructure/persistence/moduleDrafts';
 import { DevotionsStudioPage } from '@/modules/devotions/DevotionsStudioPage';
 
 function renderDevotionsStudio() {
@@ -95,5 +98,45 @@ describe('DevotionsStudioPage UI', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Importar \(3\)/i }));
     expect(screen.getByText(/3 día\(s\)/i)).toBeInTheDocument();
+  });
+
+  it('hydrates pendingDevotions from workspace store without being overwritten by saved draft', async () => {
+    const loadDraftSpy = vi.spyOn(moduleDrafts, 'loadModuleDraft').mockResolvedValue({
+      id: 'devotions:current',
+      moduleType: 'devotions',
+      title: 'Old Draft',
+      updatedAt: Date.now(),
+      payload: {
+        abbreviation: 'old-draft',
+        info: { description: 'Old Draft', language: 'es' },
+        entries: [{ day: 1, devotion: '<p>Old draft content</p>' }],
+      },
+    });
+    const loadPendingSpy = vi
+      .spyOn(devotionsPackageService, 'loadDevotionsFromBytes')
+      .mockResolvedValue({
+        abbreviation: 'from-inspector',
+        info: { description: 'From Inspector', language: 'es' },
+        entries: [{ day: 1, devotion: '<p>Loaded from inspector payload</p>' }],
+      });
+
+    useWorkspaceStore.getState().setPendingDevotions({
+      fileName: 'from-inspector.devotions.SQLite3',
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+
+    await act(async () => {
+      renderDevotionsStudio();
+    });
+
+    expect(loadPendingSpy).toHaveBeenCalledTimes(1);
+    expect(loadDraftSpy).not.toHaveBeenCalled();
+    expect(screen.getByText('from-inspector')).toBeInTheDocument();
+    expect(screen.getByTestId('devotions-visual-canvas').innerHTML).toContain(
+      'Loaded from inspector payload',
+    );
+
+    loadDraftSpy.mockRestore();
+    loadPendingSpy.mockRestore();
   });
 });

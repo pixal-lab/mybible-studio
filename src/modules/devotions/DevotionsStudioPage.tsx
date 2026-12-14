@@ -24,8 +24,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   compileDevotionsPackage,
+  compileDevotionsSqliteBytes,
   loadDevotionsFromBytes,
 } from '@/application/services/devotionsPackageService';
+import { publishModuleToRegistry } from '@/application/services/modulePackageService';
 import { dropboxClient, useSessionStore } from '@/application/stores/useSessionStore';
 import { useToastStore } from '@/application/stores/useToastStore';
 import { useWorkspaceStore } from '@/application/stores/useWorkspaceStore';
@@ -46,7 +48,6 @@ import { DevotionsMetadataPanel } from '@/modules/devotions/components/Devotions
 import {
   BibleLinkModal,
   DevotionsImportModal,
-  PublishDevotionsPipelineModal,
 } from '@/modules/devotions/components/DevotionsModals';
 import { DevotionsVisualEditor } from '@/modules/devotions/components/DevotionsVisualEditor';
 import { DropboxModulePickerModal } from '@/modules/inspector/components/InspectorModals';
@@ -54,6 +55,7 @@ import {
   useDropboxFilesQuery,
   useStorageErrorMessage,
 } from '@/modules/registry-studio/hooks/useRegistryWorkspace';
+import { GenericPublishPipelineModal } from '@/ui/components/GenericPublishPipelineModal';
 import { ActionMenu, type ActionMenuItem } from '@/ui/primitives/ActionMenu';
 import { Badge } from '@/ui/primitives/Badge';
 import { Button } from '@/ui/primitives/Button';
@@ -88,48 +90,59 @@ export function DevotionsStudioPage() {
   const [isCompiling, setIsCompiling] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
 
-  // Hydrate from Inspector payload or saved IndexedDB draft
+  const isUnmountedRef = useRef(false);
+  const pendingConsumedRef = useRef(false);
+
   useEffect(() => {
-    let cancelled = false;
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
+
+  // Hydrate from Inspector/Registry payload or saved IndexedDB draft
+  useEffect(() => {
     if (pendingDevotions) {
+      pendingConsumedRef.current = true;
       const payload = pendingDevotions;
       setPendingDevotions(null);
       void loadDevotionsFromBytes(payload.fileName, payload.bytes)
         .then((loaded) => {
-          if (cancelled) return;
+          if (isUnmountedRef.current) return;
           setDoc(loaded);
           setSelectedDay(loaded.entries[0]?.day ?? 1);
-          setDraftHydrated(true);
+          pushToast({
+            tone: 'success',
+            title: t('devotions.toasts.loaded', { name: payload.fileName }),
+          });
         })
         .catch((err) => {
-          if (cancelled) return;
+          if (isUnmountedRef.current) return;
           pushToast({
             tone: 'error',
             title: t('common.status.error'),
             description: formatError(err),
           });
-          setDraftHydrated(true);
+        })
+        .finally(() => {
+          if (!isUnmountedRef.current) setDraftHydrated(true);
         });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
+
+    if (pendingConsumedRef.current || draftHydrated) return;
 
     void loadModuleDraft<DevotionsDocument>('devotions', 'current')
       .then((draft) => {
-        if (cancelled || !draft?.payload) return;
+        if (isUnmountedRef.current || pendingConsumedRef.current || !draft?.payload) return;
         setDoc(draft.payload);
         setSelectedDay(draft.payload.entries[0]?.day ?? 1);
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setDraftHydrated(true);
+        if (!isUnmountedRef.current) setDraftHydrated(true);
       });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [formatError, pendingDevotions, pushToast, setPendingDevotions, t]);
+  }, [draftHydrated, formatError, pendingDevotions, pushToast, setPendingDevotions, t]);
 
   // Debounced autosave draft to IndexedDB
   useEffect(() => {
@@ -258,9 +271,9 @@ export function DevotionsStudioPage() {
   };
 
   const handlePickFromDropbox = async (file: CloudFileEntry) => {
-    setLoadingCloudFilePath(file.pathDisplay);
+    setLoadingCloudFilePath(file.pathLower);
     try {
-      const downloaded = await dropboxClient.downloadBinaryFile(file.pathDisplay);
+      const downloaded = await dropboxClient.downloadBinaryFile(file.pathLower);
       const loaded = await loadDevotionsFromBytes(downloaded.name, downloaded.bytes);
       setDoc(loaded);
       setSelectedDay(loaded.entries[0]?.day ?? 1);
@@ -295,6 +308,10 @@ export function DevotionsStudioPage() {
   };
 
   const handleDownloadZip = async () => {
+    if (!validation.valid) {
+      pushToast({ tone: 'error', title: t('devotions.publish.validationFailed') });
+      return;
+    }
     setIsCompiling(true);
     try {
       const pkg = await compileDevotionsPackage(doc);
@@ -323,6 +340,10 @@ export function DevotionsStudioPage() {
   };
 
   const handleAddToBundle = async () => {
+    if (!validation.valid) {
+      pushToast({ tone: 'error', title: t('devotions.publish.validationFailed') });
+      return;
+    }
     setIsCompiling(true);
     try {
       const pkg = await compileDevotionsPackage(doc);
@@ -378,7 +399,7 @@ export function DevotionsStudioPage() {
       id: 'download-zip',
       label: t('devotions.actions.downloadZip'),
       icon: <Download className="size-4" aria-hidden="true" />,
-      disabled: isCompiling,
+      disabled: isCompiling || !validation.valid,
       onSelect: () => void handleDownloadZip(),
     },
     {
@@ -403,12 +424,12 @@ export function DevotionsStudioPage() {
               {validation.errorCount === 0 ? (
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="size-3" aria-hidden="true" />
-                  {t('plans.validation.validBadge')}
+                  {t('common.validation.validBadge')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1">
                   <AlertCircle className="size-3" aria-hidden="true" />
-                  {t('plans.validation.errorCountBadge', { count: validation.errorCount })}
+                  {t('common.validation.errorCountBadge', { count: validation.errorCount })}
                 </span>
               )}
             </Badge>
@@ -428,20 +449,24 @@ export function DevotionsStudioPage() {
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <ActionMenu
-            label={t('plans.actions.fileMenu')}
+            label={t('common.actions.fileMenu')}
             icon={<FolderOpen className="size-4" aria-hidden="true" />}
             variant="secondary"
             items={fileMenuItems}
           />
           {isConnected && activeRegistry ? (
-            <Button variant="primary" onClick={() => setPublishOpen(true)}>
+            <Button
+              variant="primary"
+              disabled={!validation.valid}
+              onClick={() => setPublishOpen(true)}
+            >
               <CloudUpload className="size-4" aria-hidden="true" />
               <span>{t('devotions.actions.publishOneClick')}</span>
             </Button>
           ) : (
             <Button
               variant="primary"
-              disabled={isCompiling}
+              disabled={isCompiling || !validation.valid}
               onClick={() => void handleDownloadZip()}
             >
               <Download className="size-4" aria-hidden="true" />
@@ -494,6 +519,34 @@ export function DevotionsStudioPage() {
           );
         })}
       </div>
+
+      {/* Validation summary */}
+      {validation.issues.length > 0 && (
+        <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-3.5">
+          <ul className="space-y-1 text-xs">
+            {validation.issues.slice(0, 5).map((issue, idx) => (
+              <li key={`${issue.code}-${idx}`} className="flex items-center gap-2">
+                {issue.code === 'MISSING_DESCRIPTION' || issue.code === 'EMPTY_DEVOTION' ? (
+                  <AlertTriangle
+                    className="size-4 shrink-0 text-[var(--status-warning)]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="size-4 shrink-0 text-[var(--status-danger)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {t(`devotions.issues.${issue.code}`, {
+                    day: issue.day ?? '',
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Tab: Editor */}
       {activeTab === 'editor' && (
@@ -658,10 +711,39 @@ export function DevotionsStudioPage() {
         onApply={handleApplyImport}
       />
 
-      <PublishDevotionsPipelineModal
+      <GenericPublishPipelineModal
         open={publishOpen}
         onOpenChange={setPublishOpen}
-        doc={doc}
+        title={t('devotions.publish.title')}
+        description={t('devotions.publish.description', {
+          registry: activeRegistry?.data.file_name ?? '',
+        })}
+        successTitle={t('devotions.publish.successTitle')}
+        onPublish={async ({ updateInfo, activeRegistry: reg, onStepChange }) => {
+          const description =
+            doc.info.description?.trim() || `${doc.abbreviation}.devotions.zip`;
+          const result = await publishModuleToRegistry({
+            moduleType: 'devotions',
+            abbreviation: doc.abbreviation,
+            description,
+            languageCode: doc.info.language ?? 'es',
+            updateInfo,
+            activeRegistry: reg,
+            storage: dropboxClient,
+            validate: () => {
+              if (!validateDevotionsDocument(doc).valid) {
+                throw new Error(t('devotions.publish.validationFailed'));
+              }
+            },
+            compileSqlite: () => compileDevotionsSqliteBytes(doc),
+            onStepChange,
+          });
+          return {
+            zipFileName: result.compiled.zipFileName,
+            updatedRegistryData: result.updatedRegistryData,
+            newRev: result.newRev,
+          };
+        }}
       />
 
       <DropboxModulePickerModal

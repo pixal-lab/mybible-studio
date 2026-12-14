@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify';
 import {
   Bold,
   BookOpen,
@@ -15,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import {
   MYBIBLE_THEME_PALETTES,
   renderMyBibleHtml,
+  sanitizeMyBibleHtml,
   scopeAndThemeHtmlStyle,
   type MyBiblePreviewTheme,
 } from '@/infrastructure/html/mybibleHtmlRenderer';
@@ -60,13 +60,7 @@ function normalizeEditorHtmlToMyBible(
   theme: MyBiblePreviewTheme,
 ): string {
   const palette = MYBIBLE_THEME_PALETTES[theme];
-  let html = DOMPurify.sanitize(rawEditorHtml, {
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|B:|S:|C:@|#)/i,
-    FORBID_TAGS: ['html', 'head', 'body', 'script', 'iframe', 'object', 'embed'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus'],
-    ADD_TAGS: ['font'],
-    ADD_ATTR: ['color', 'face', 'size', 'href', 'target', 'class', 'style'],
-  });
+  let html = sanitizeMyBibleHtml(rawEditorHtml);
 
   // Replace theme hex/rgb values back with %COLOR_*% tokens
   for (const swatch of COLOR_SWATCHES) {

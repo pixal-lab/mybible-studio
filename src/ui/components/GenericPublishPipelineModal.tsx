@@ -162,14 +162,14 @@ export function GenericPublishPipelineModal({
             htmlFor="generic-publish-update-info"
             className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
           >
-            {t('plans.publish.updateInfoLabel')}
+            {t('common.publish.updateInfoLabel')}
           </label>
           <input
             id="generic-publish-update-info"
             type="text"
             value={updateInfo}
             onChange={(e) => setUpdateInfo(e.target.value)}
-            placeholder={t('plans.publish.updateInfoPlaceholder')}
+            placeholder={t('common.publish.updateInfoPlaceholder')}
             className="w-full rounded-xl border border-[var(--border-structural)] bg-[var(--bg-canvas)] px-3 py-2 text-base sm:text-sm"
           />
         </div>
@@ -186,7 +186,7 @@ export function GenericPublishPipelineModal({
                   <span className="inline-flex size-5 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[11px] font-bold tabular-nums">
                     {index + 1}
                   </span>
-                  {t(`devotions.publish.steps.${stepId}`)}
+                  {t(`common.publish.steps.${stepId}`)}
                 </span>
                 {st === 'active' && (
                   <Loader2 className="size-4 animate-spin text-[var(--accent-primary)]" />
@@ -197,7 +197,7 @@ export function GenericPublishPipelineModal({
                 {st === 'error' && (
                   <AlertCircle className="size-4 text-[var(--status-danger)]" />
                 )}
-                {st === 'pending' && <Badge tone="neutral">{t('plans.publish.pending')}</Badge>}
+                {st === 'pending' && <Badge tone="neutral">{t('common.publish.pending')}</Badge>}
               </li>
             );
           })}
@@ -225,7 +225,7 @@ export function GenericPublishPipelineModal({
               ) : (
                 <CloudUpload className="size-4" aria-hidden="true" />
               )}
-              <span>{t('plans.publish.start')}</span>
+              <span>{t('common.publish.start')}</span>
             </Button>
           )}
         </div>
