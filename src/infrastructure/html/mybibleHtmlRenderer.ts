@@ -79,6 +79,19 @@ export interface RenderedMyBibleHtml {
 }
 
 /**
+ * Sanitizes raw MyBible HTML fragments with the shared DOMPurify policy.
+ */
+export function sanitizeMyBibleHtml(rawHtml: string): string {
+  return DOMPurify.sanitize(rawHtml, {
+    ALLOWED_URI_REGEXP: ALLOWED_MYBIBLE_URI_RE,
+    FORBID_TAGS: ['html', 'head', 'body', 'script', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus'],
+    ADD_TAGS: ['font'],
+    ADD_ATTR: ['color', 'face', 'size', 'href', 'target', 'class', 'style'],
+  });
+}
+
+/**
  * Resolves MyBible theme colors and sanitizes HTML via DOMPurify
  * so it is safe to render inside React previews.
  */
@@ -89,16 +102,8 @@ export function renderMyBibleHtml(
   const theme = options.theme ?? 'day';
   const themed = applyMyBibleThemeColors(rawHtml, theme);
 
-  const sanitizedHtml = DOMPurify.sanitize(themed, {
-    ALLOWED_URI_REGEXP: ALLOWED_MYBIBLE_URI_RE,
-    FORBID_TAGS: ['html', 'head', 'body', 'script', 'iframe', 'object', 'embed'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus'],
-    ADD_TAGS: ['font'],
-    ADD_ATTR: ['color', 'face', 'size', 'href', 'target', 'class', 'style'],
-  });
-
   return {
-    sanitizedHtml,
+    sanitizedHtml: sanitizeMyBibleHtml(themed),
   };
 }
 

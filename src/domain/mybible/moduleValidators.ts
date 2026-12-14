@@ -203,12 +203,28 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { count: metrics?.devotionsInvalidDayCount ?? 0 },
         });
       }
+      if ((metrics?.devotionsDuplicateDayCount ?? 0) > 0) {
+        issues.push({
+          code: 'DEVOTIONS_DUPLICATE_DAY',
+          severity: 'error',
+          messageKey: 'inspector.issues.devotionsDuplicateDay',
+          params: { count: metrics?.devotionsDuplicateDayCount ?? 0 },
+        });
+      }
       if ((metrics?.devotionsForbiddenHtmlCount ?? 0) > 0) {
         issues.push({
           code: 'DEVOTIONS_FORBIDDEN_HTML',
           severity: 'warning',
           messageKey: 'inspector.issues.devotionsForbiddenHtml',
           params: { count: metrics?.devotionsForbiddenHtmlCount ?? 0 },
+        });
+      }
+      if ((metrics?.devotionsScriptTagCount ?? 0) > 0) {
+        issues.push({
+          code: 'DEVOTIONS_SCRIPT_TAG',
+          severity: 'error',
+          messageKey: 'inspector.issues.devotionsScriptTag',
+          params: { count: metrics?.devotionsScriptTagCount ?? 0 },
         });
       }
       break;
@@ -372,6 +388,22 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { index: 'book_and_chapter_to' },
         });
       }
+      if ((metrics?.crossRefsInvalidCoordCount ?? 0) > 0) {
+        issues.push({
+          code: 'CROSSREFS_INVALID_COORDS',
+          severity: 'error',
+          messageKey: 'inspector.issues.crossRefsInvalidCoords',
+          params: { count: metrics?.crossRefsInvalidCoordCount ?? 0 },
+        });
+      }
+      if ((metrics?.crossRefsInvalidRangeCount ?? 0) > 0) {
+        issues.push({
+          code: 'CROSSREFS_INVALID_RANGE',
+          severity: 'error',
+          messageKey: 'inspector.issues.crossRefsInvalidRange',
+          params: { count: metrics?.crossRefsInvalidRangeCount ?? 0 },
+        });
+      }
       break;
     }
 
@@ -384,12 +416,20 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { table: 'subheadings' },
         });
       }
-      if ((metrics?.subheadingsMissingBPrefixCount ?? 0) > 0) {
+      if ((metrics?.subheadingsWithBPrefixCount ?? 0) > 0) {
         issues.push({
-          code: 'SUBHEADINGS_MISSING_B_PREFIX',
+          code: 'SUBHEADINGS_X_TAG_WITH_B_PREFIX',
           severity: 'warning',
-          messageKey: 'inspector.issues.subheadingsMissingBPrefix',
-          params: { count: metrics?.subheadingsMissingBPrefixCount ?? 0 },
+          messageKey: 'inspector.issues.subheadingsWithBPrefix',
+          params: { count: metrics?.subheadingsWithBPrefixCount ?? 0 },
+        });
+      }
+      if ((metrics?.subheadingsInvalidPositionCount ?? 0) > 0) {
+        issues.push({
+          code: 'SUBHEADINGS_INVALID_POSITION',
+          severity: 'error',
+          messageKey: 'inspector.issues.subheadingsInvalidPosition',
+          params: { count: metrics?.subheadingsInvalidPositionCount ?? 0 },
         });
       }
       if (!indexes.has('subheadings_index')) {

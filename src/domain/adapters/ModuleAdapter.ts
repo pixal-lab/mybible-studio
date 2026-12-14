@@ -28,7 +28,9 @@ export interface SqliteDeepInspectionMetrics {
 
   /** Devotions checks */
   devotionsInvalidDayCount?: number;
+  devotionsDuplicateDayCount?: number;
   devotionsForbiddenHtmlCount?: number;
+  devotionsScriptTagCount?: number;
   devotionsSampleDays?: Array<{ day: number; preview: string }>;
 
   /** Bible checks */
@@ -43,7 +45,12 @@ export interface SqliteDeepInspectionMetrics {
   commentariesMissingMarkerCount?: number;
 
   /** Subheadings checks */
-  subheadingsMissingBPrefixCount?: number;
+  subheadingsWithBPrefixCount?: number;
+  subheadingsInvalidPositionCount?: number;
+
+  /** Cross-references checks */
+  crossRefsInvalidCoordCount?: number;
+  crossRefsInvalidRangeCount?: number;
 }
 
 export interface BundleEntrySummary {

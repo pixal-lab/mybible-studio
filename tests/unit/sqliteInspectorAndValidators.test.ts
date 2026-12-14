@@ -157,7 +157,62 @@ describe('sqliteInspector & moduleValidators (8 official types)', () => {
         'CREATE TABLE subheadings (book_number NUMERIC, chapter NUMERIC, verse NUMERIC, order_if_several NUMERIC, subheading TEXT);',
       );
       db.run('CREATE UNIQUE INDEX subheadings_index ON subheadings(book_number, chapter, verse, order_if_several);');
+      db.run("INSERT INTO subheadings VALUES (10, 1, 1, 1, 'Ver <x>500 1:1</x>');");
     });
     expect(runFullValidation('S.subheadings.SQLite3', subBytes).issues).toEqual([]);
+
+    const badSubBytes = buildSqliteBytes((db) => {
+      db.run('CREATE TABLE info (name TEXT, value TEXT);');
+      db.run("INSERT INTO info VALUES ('description', 'Subheadings');");
+      db.run(
+        'CREATE TABLE subheadings (book_number NUMERIC, chapter NUMERIC, verse NUMERIC, order_if_several NUMERIC, subheading TEXT);',
+      );
+      db.run('CREATE UNIQUE INDEX subheadings_index ON subheadings(book_number, chapter, verse, order_if_several);');
+      db.run("INSERT INTO subheadings VALUES (10, 1, 1, 1, 'Ver <x>B:500 1:1</x>');");
+    });
+    expect(
+      runFullValidation('Bad.subheadings.SQLite3', badSubBytes).issues.map((i) => i.code),
+    ).toContain('SUBHEADINGS_X_TAG_WITH_B_PREFIX');
+  });
+
+  it('detects deep devotions, subheadings, and crossreferences integrity errors', () => {
+    const devBytes = buildSqliteBytes((db) => {
+      db.run('CREATE TABLE info (name TEXT, value TEXT);');
+      db.run("INSERT INTO info VALUES ('description', 'Devocional');");
+      db.run('CREATE TABLE devotions (day NUMERIC, devotion TEXT);');
+      db.run("INSERT INTO devotions VALUES (1, '<p>Uno</p>');");
+      db.run("INSERT INTO devotions VALUES (1, '<script>alert(1)</script>');");
+    });
+    const devCodes = runFullValidation('Dup.devotions.SQLite3', devBytes).issues.map((i) => i.code);
+    expect(devCodes).toContain('DEVOTIONS_DUPLICATE_DAY');
+    expect(devCodes).toContain('DEVOTIONS_SCRIPT_TAG');
+
+    const subBytes = buildSqliteBytes((db) => {
+      db.run('CREATE TABLE info (name TEXT, value TEXT);');
+      db.run("INSERT INTO info VALUES ('description', 'Subheadings');");
+      db.run(
+        'CREATE TABLE subheadings (book_number NUMERIC, chapter NUMERIC, verse NUMERIC, order_if_several NUMERIC, subheading TEXT);',
+      );
+      db.run('CREATE UNIQUE INDEX subheadings_index ON subheadings(book_number, chapter, verse, order_if_several);');
+      db.run("INSERT INTO subheadings VALUES (10, 0, 1, 1, 'Inválido');");
+    });
+    expect(
+      runFullValidation('BadPos.subheadings.SQLite3', subBytes).issues.map((i) => i.code),
+    ).toContain('SUBHEADINGS_INVALID_POSITION');
+
+    const xrefBytes = buildSqliteBytes((db) => {
+      db.run('CREATE TABLE info (name TEXT, value TEXT);');
+      db.run("INSERT INTO info VALUES ('description', 'Refs');");
+      db.run(
+        'CREATE TABLE cross_references (book NUMERIC, chapter NUMERIC, verse NUMERIC, verse_end NUMERIC, book_to NUMERIC, chapter_to NUMERIC, verse_to_start NUMERIC, verse_to_end NUMERIC, votes NUMERIC);',
+      );
+      db.run('CREATE INDEX book_and_chapter ON cross_references (book, chapter);');
+      db.run('INSERT INTO cross_references VALUES (0, 1, 5, 2, 500, 1, 3, 1, 10);');
+    });
+    const xrefCodes = runFullValidation('Bad.crossreferences.SQLite3', xrefBytes).issues.map(
+      (i) => i.code,
+    );
+    expect(xrefCodes).toContain('CROSSREFS_INVALID_COORDS');
+    expect(xrefCodes).toContain('CROSSREFS_INVALID_RANGE');
   });
 });

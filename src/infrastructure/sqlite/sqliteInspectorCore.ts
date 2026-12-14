@@ -106,9 +106,17 @@ export function inspectSqliteWithInstance(
         db,
         'SELECT COUNT(*) FROM devotions WHERE day IS NULL OR day < 1;',
       );
+      deepMetrics.devotionsDuplicateDayCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM (SELECT day FROM devotions GROUP BY day HAVING COUNT(*) > 1);',
+      );
       deepMetrics.devotionsForbiddenHtmlCount = queryScalarNumber(
         db,
         "SELECT COUNT(*) FROM devotions WHERE LOWER(devotion) LIKE '%<html%' OR LOWER(devotion) LIKE '%<body%';",
+      );
+      deepMetrics.devotionsScriptTagCount = queryScalarNumber(
+        db,
+        "SELECT COUNT(*) FROM devotions WHERE LOWER(devotion) LIKE '%<script%';",
       );
       const devSampleRes = db.exec(
         'SELECT day, SUBSTR(devotion, 1, 140) FROM devotions ORDER BY day ASC LIMIT 10;',
@@ -174,9 +182,24 @@ export function inspectSqliteWithInstance(
     }
 
     if (tableSet.has('subheadings')) {
-      deepMetrics.subheadingsMissingBPrefixCount = queryScalarNumber(
+      deepMetrics.subheadingsWithBPrefixCount = queryScalarNumber(
         db,
-        "SELECT COUNT(*) FROM subheadings WHERE subheading LIKE '%<x>%' AND subheading NOT LIKE '%<x>B:%';",
+        "SELECT COUNT(*) FROM subheadings WHERE subheading LIKE '%<x>B:%' OR subheading LIKE '%<x> B:%';",
+      );
+      deepMetrics.subheadingsInvalidPositionCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM subheadings WHERE book_number IS NULL OR book_number < 1 OR chapter IS NULL OR chapter < 1 OR verse IS NULL OR verse < 1 OR order_if_several IS NULL OR order_if_several < 0;',
+      );
+    }
+
+    if (tableSet.has('cross_references')) {
+      deepMetrics.crossRefsInvalidCoordCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM cross_references WHERE book IS NULL OR book < 1 OR chapter IS NULL OR chapter < 1 OR verse IS NULL OR verse < 1 OR book_to IS NULL OR book_to < 1 OR chapter_to IS NULL OR chapter_to < 1 OR verse_to_start IS NULL OR verse_to_start < 1;',
+      );
+      deepMetrics.crossRefsInvalidRangeCount = queryScalarNumber(
+        db,
+        'SELECT COUNT(*) FROM cross_references WHERE (verse_end IS NOT NULL AND verse_end < verse) OR (verse_to_end IS NOT NULL AND verse_to_end < verse_to_start);',
       );
     }
 
