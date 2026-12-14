@@ -190,18 +190,24 @@
     "rules": {
       "bible": "info + books / books_all + verses; <S> sin prefijo H/G; cuidado con <pb/>.",
       "dictionary": "info + dictionary; trampa is_strong omitido; informative_references_to_verses.",
-      "subheadings": "info + subheadings; títulos/enlaces por versículo.",
-      "crossreferences": "info + cross_references; language_code vacío en registry.",
+      "subheadings": "info + subheadings; títulos/enlaces <x> por versículo (sin prefijo B:).",
+      "crossreferences": "info + cross_references; book_and_chapter_to opcional; language_code vacío en registry.",
       "commentaries": "info + commentaries; si is_footnotes=\"true\", chapter_number_to debe ir vacío.",
       "plan": "info + reading_plan; end_chapter obligatorio; day >= 1; evening IN (0,1); neutral en registry.",
-      "devotions": "info + devotions; day >= 1; sin etiquetas <html>/<body>; HTML seguro en texto.",
+      "devotions": "info + devotions; day >= 1 sin duplicados; sin <html>/<body> ni <script>.",
       "bundle": "Siempre .bundle.zip con múltiples módulos .SQLite3 empaquetados."
     },
     "roadmap": {
-      "m01Title": "Hito 0 & Hito 1 — Base + Registros + Inspector",
-      "m01Desc": "Dropbox OAuth2 PKCE, autoguardado con rev, snapshots IndexedDB, Inspector universal para los 8 tipos y publicación directa a cualquier *.registry.json.",
-      "m23Title": "Hito 2 — Plan Studio (.plan) / Hito 3 — .devotions",
-      "m23Desc": "Estudio especializado para planes de lectura (reading_plan, day/evening/item, balanceo por versículos, calendario e impresión). Devocionales diarios diferidos al Hito 3+."
+      "m01Title": "Hito 0 & 1 — Base, Registries e Inspector",
+      "m01Desc": "Dropbox OAuth2 PKCE, autoguardado con rev, snapshots IndexedDB, Inspector universal para los 8 tipos, editor rápido de info y publicación directa a *.registry.json.",
+      "m2Title": "Hito 2 — Estudio de Planes (.plan)",
+      "m2Desc": "Editor día por día, BookCombobox, balanceo por versículos, vista calendario e impresión, importación por texto/imagen (OCR) y pipeline de publicación.",
+      "m3Title": "Hito 3 — Base Multi-Estudio y Devocionales (.devotions)",
+      "m3Desc": "DOMPurify + motor de temas Día/Noche, borradores en IndexedDB, editor visual WYSIWYG para devocionales diarios, enlaces B:/S: y validaciones profundas.",
+      "m4aTitle": "Hito 4A — Bundles, Subtítulos y Referencias Cruzadas",
+      "m4aDesc": "Estudios para .bundle.zip, .subheadings y .crossreferences con paginación, paneles de metadatos, detección de solapamientos y envío directo a Bundles.",
+      "m4bTitle": "Hito 4B — Comentarios y Diccionarios",
+      "m4bDesc": "Próximos estudios especializados para .commentaries (incluyendo notas al pie is_footnotes) y .dictionary (léxicos, Strong e informative_references_to_verses)."
     }
   },
   "registry": {

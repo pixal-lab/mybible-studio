@@ -190,18 +190,24 @@
     "rules": {
       "bible": "info + books / books_all + verses; <S> without H/G prefix; <pb/> line-break rules.",
       "dictionary": "info + dictionary; omitted is_strong trap; informative_references_to_verses.",
-      "subheadings": "info + subheadings; headings/links keyed by verse.",
-      "crossreferences": "info + cross_references; empty language_code in registry.",
+      "subheadings": "info + subheadings; headings/links <x> keyed by verse (no B: prefix).",
+      "crossreferences": "info + cross_references; optional book_and_chapter_to; empty language_code in registry.",
       "commentaries": "info + commentaries; when is_footnotes=\"true\", chapter_number_to must be empty.",
       "plan": "info + reading_plan; non-null end_chapter required; day >= 1; evening IN (0,1); neutral in registry.",
-      "devotions": "info + devotions; day >= 1; no <html>/<body> wrappers; safe inner HTML.",
+      "devotions": "info + devotions; unique day >= 1; no <html>/<body> wrappers or <script> tags.",
       "bundle": "Always .bundle.zip bundling multiple .SQLite3 modules."
     },
     "roadmap": {
-      "m01Title": "Milestone 0 & 1 — Foundation + Registries + Inspector",
-      "m01Desc": "Dropbox OAuth2 PKCE, rev-locked auto-save, IndexedDB snapshots, 8-type Universal Inspector, and direct publishing to any *.registry.json.",
-      "m23Title": "Milestone 2 — Plan Studio (.plan) / Milestone 3 — .devotions",
-      "m23Desc": "Specialized reading plan studio (reading_plan, day/evening/item, verse balancing, calendar & print). Daily devotions deferred to Milestone 3+."
+      "m01Title": "Milestone 0 & 1 — Foundation, Registries & Inspector",
+      "m01Desc": "Dropbox OAuth2 PKCE, rev-locked auto-save, IndexedDB snapshots, 8-type Universal Inspector, quick info editor, and direct publishing to *.registry.json.",
+      "m2Title": "Milestone 2 — Reading Plans Studio (.plan)",
+      "m2Desc": "Day-by-day editor, BookCombobox, verse balancing, calendar & print views, text/image (OCR) import, and publish pipeline.",
+      "m3Title": "Milestone 3 — Multi-Studio Core & Devotions (.devotions)",
+      "m3Desc": "DOMPurify + Day/Night theme engine, IndexedDB drafts, WYSIWYG visual editor for daily devotions, B:/S: links, and deep validation.",
+      "m4aTitle": "Milestone 4A — Bundles, Subheadings & Cross References",
+      "m4aDesc": "Studios for .bundle.zip, .subheadings, and .crossreferences with pagination, metadata panels, overlap detection, and direct send-to-bundle.",
+      "m4bTitle": "Milestone 4B — Commentaries & Dictionaries",
+      "m4bDesc": "Upcoming specialized studios for .commentaries (including is_footnotes) and .dictionary (lexicons, Strong's, and informative_references_to_verses)."
     }
   },
   "registry": {

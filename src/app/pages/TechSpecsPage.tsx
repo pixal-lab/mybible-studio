@@ -205,29 +205,32 @@ export function TechSpecsPage() {
           {t('tech.roadmapTitle')}
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">
-                {t('tech.roadmap.m01Title')}
-              </span>
-              <Badge tone="success">{t('tech.completed')}</Badge>
+          {(
+            [
+              { key: 'm01', done: true },
+              { key: 'm2', done: true },
+              { key: 'm3', done: true },
+              { key: 'm4a', done: true },
+              { key: 'm4b', done: false },
+            ] as const
+          ).map(({ key, done }) => (
+            <div
+              key={key}
+              className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[var(--text-primary)]">
+                  {t(`tech.roadmap.${key}Title`)}
+                </span>
+                <Badge tone={done ? 'success' : 'accent'}>
+                  {done ? t('tech.completed') : t('tech.next')}
+                </Badge>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t(`tech.roadmap.${key}Desc`)}
+              </p>
             </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t('tech.roadmap.m01Desc')}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[var(--border-structural)] bg-[var(--bg-surface)] p-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">
-                {t('tech.roadmap.m23Title')}
-              </span>
-              <Badge tone="accent">{t('tech.next')}</Badge>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t('tech.roadmap.m23Desc')}
-            </p>
-          </div>
+          ))}
         </div>
       </section>
     </div>
