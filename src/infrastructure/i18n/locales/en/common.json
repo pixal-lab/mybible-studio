@@ -65,6 +65,39 @@
     "search": "Search",
     "refresh": "Refresh",
     "more": "More",
+    "pagination": {
+      "prev": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{total}} ({{count}} total)"
+    },
+    "actions": {
+      "fileMenu": "File"
+    },
+    "validation": {
+      "validBadge": "Valid",
+      "errorCountBadge_one": "1 error",
+      "errorCountBadge_other": "{{count}} errors"
+    },
+    "meta": {
+      "origin": "Origin / Author (origin)",
+      "detailedInfo": "Detailed info (HTML)",
+      "historyOfChanges": "History of changes",
+      "addToday": "Today's date"
+    },
+    "publish": {
+      "updateInfoLabel": "List update note (update_info)",
+      "updateInfoPlaceholder": "e.g. Fixes and new entries",
+      "pending": "Pending",
+      "start": "Publish now",
+      "publishing": "Publishing…",
+      "steps": {
+        "validate": "Validate document and metadata",
+        "sqlite": "Compile SQLite3 database in Web Worker",
+        "zip": "Package UTF-8 .zip archive",
+        "upload": "Upload .zip and create direct link",
+        "registry": "Update active list (.registry.json)"
+      }
+    },
     "status": {
       "ready": "Ready",
       "pending": "Pending",
@@ -112,7 +145,15 @@
       "inspectorTitle": "Module Inspector",
       "inspectorDesc": "Validate .zip or .SQLite3 files before publishing.",
       "plansTitle": "Reading Plans",
-      "plansDesc": "Build day-by-day plans ready for MyBible."
+      "plansDesc": "Build day-by-day plans ready for MyBible.",
+      "devotionsTitle": "Daily Devotions",
+      "devotionsDesc": "Write HTML devotionals with Bible links and Day/Night preview.",
+      "subheadingsTitle": "Subheadings",
+      "subheadingsDesc": "Organize verse headings and <x> cross-reference tags.",
+      "crossrefsTitle": "Cross References",
+      "crossrefsDesc": "Manage source-target pairs, votes, and reverse index.",
+      "bundlesTitle": "Bundles (.bundle.zip)",
+      "bundlesDesc": "Package modules, themes, and fonts into a single archive."
     },
     "workerCheck": {
       "title": "Local infrastructure diagnostics (Milestone 0)",
@@ -399,7 +440,12 @@
       "dictionaryInformativeRefs": "'informative_references_to_verses' is omitted (defaults to 'false' since MyBible 4.6).",
       "commentariesFootnoteChapterTo": "With is_footnotes='true', {{count}} row(s) have non-empty chapter_number_to.",
       "commentariesMissingMarker": "With is_footnotes='true', {{count}} row(s) are missing a footnote 'marker'.",
-      "subheadingsMissingBPrefix": "{{count}} subheading(s) contain <x> links without the required 'B:' prefix.",
+      "subheadingsWithBPrefix": "{{count}} subheading(s) contain <x> links with a 'B:' prefix, which is not allowed in subheadings.",
+      "subheadingsInvalidPosition": "{{count}} subheading(s) have an invalid book, chapter, verse, or order.",
+      "devotionsDuplicateDay": "Found {{count}} duplicate day(s) in devotions.",
+      "devotionsScriptTag": "{{count}} devotion entry(ies) contain forbidden <script> tags.",
+      "crossRefsInvalidCoords": "{{count}} cross-reference(s) have an invalid source or target book, chapter, or verse.",
+      "crossRefsInvalidRange": "{{count}} cross-reference(s) have an inverted verse range (end < start).",
       "emptyBundle": "The .bundle.zip archive is empty.",
       "bundleNoSqlite": "The .bundle.zip archive contains no .SQLite3 files.",
       "bundleInnerError": "Bundled module '{{path}}' has {{count}} validation error(s)."
@@ -715,6 +761,17 @@
       "loaded": "Devotions loaded: {{name}}",
       "imported": "Imported {{count}} day(s).",
       "downloaded": "Package downloaded: {{name}}"
+    },
+    "issues": {
+      "INVALID_ABBREVIATION": "Invalid abbreviation.",
+      "MISSING_DESCRIPTION": "Module title (description) is missing.",
+      "MISSING_LANGUAGE": "Module language is missing in metadata.",
+      "NO_ENTRIES": "At least one devotion day is required.",
+      "INVALID_DAY": "Day {{day}}: day number must be an integer >= 1.",
+      "DUPLICATE_DAY": "Day {{day}}: duplicate day number.",
+      "EMPTY_DEVOTION": "Day {{day}}: devotion content is empty.",
+      "FORBIDDEN_HTML_WRAPPER": "Day {{day}}: do not include <html>, <head>, or <body> tags.",
+      "FORBIDDEN_SCRIPT_TAG": "Day {{day}}: <script> tags are not allowed."
     }
   },
   "bundles": {
@@ -780,6 +837,7 @@
     "loadError": "Error loading subheadings",
     "downloadSuccess": "Package downloaded",
     "importSuccess": "Imported {{count}} subheading(s)",
+    "importEmpty": "No valid subheadings were found in the JSON.",
     "tabs": {
       "editor": "Subheadings",
       "metadata": "Metadata & Style"
@@ -811,7 +869,8 @@
       "fontSize": "Font size",
       "fontBold": "Bold",
       "fontItalic": "Italic",
-      "rtl": "Right-to-left (RTL)"
+      "rtl": "Right-to-left (RTL)",
+      "russianNumbering": "Russian chapter/verse numbering (russian_numbering)"
     },
     "xRefModal": {
       "title": "Insert cross-reference <x>",
@@ -854,6 +913,7 @@
     "loadError": "Error loading cross references",
     "downloadSuccess": "Package downloaded",
     "importSuccess": "Imported {{count}} cross reference(s)",
+    "importEmpty": "No valid cross references were found in the JSON.",
     "tabs": {
       "editor": "Cross References",
       "metadata": "Metadata"
@@ -884,7 +944,8 @@
       "description": "Description",
       "descriptionEs": "Description (ES)",
       "descriptionEn": "Description (EN)",
-      "reverseProcessing": "Enable reverse processing (creates book_and_chapter_to index)"
+      "reverseProcessing": "Enable reverse processing (creates book_and_chapter_to index)",
+      "russianNumbering": "Russian chapter/verse numbering (russian_numbering)"
     },
     "importModal": {
       "title": "Import cross references from JSON",

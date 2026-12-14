@@ -65,6 +65,39 @@
     "search": "Buscar",
     "refresh": "Actualizar",
     "more": "Más",
+    "pagination": {
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "Página {{page}} de {{total}} ({{count}} en total)"
+    },
+    "actions": {
+      "fileMenu": "Archivo"
+    },
+    "validation": {
+      "validBadge": "Válido",
+      "errorCountBadge_one": "1 error",
+      "errorCountBadge_other": "{{count}} errores"
+    },
+    "meta": {
+      "origin": "Origen / Autor (origin)",
+      "detailedInfo": "Información detallada (HTML)",
+      "historyOfChanges": "Historial de cambios",
+      "addToday": "Fecha de hoy"
+    },
+    "publish": {
+      "updateInfoLabel": "Nota de actualización para la lista (update_info)",
+      "updateInfoPlaceholder": "Ej: Correcciones y nuevas entradas",
+      "pending": "Pendiente",
+      "start": "Publicar ahora",
+      "publishing": "Publicando…",
+      "steps": {
+        "validate": "Validar documento y metadatos",
+        "sqlite": "Compilar base SQLite3 en Web Worker",
+        "zip": "Empaquetar .zip en UTF-8",
+        "upload": "Subir .zip y generar enlace directo",
+        "registry": "Actualizar lista activa (.registry.json)"
+      }
+    },
     "status": {
       "ready": "Listo",
       "pending": "Pendiente",
@@ -112,7 +145,15 @@
       "inspectorTitle": "Inspector de módulos",
       "inspectorDesc": "Valida archivos .zip o .SQLite3 antes de publicarlos.",
       "plansTitle": "Planes de lectura",
-      "plansDesc": "Crea planes día por día listos para MyBible."
+      "plansDesc": "Crea planes día por día listos para MyBible.",
+      "devotionsTitle": "Devocionales diarios",
+      "devotionsDesc": "Redacta devocionales HTML con citas bíblicas y vista Día/Noche.",
+      "subheadingsTitle": "Subtítulos",
+      "subheadingsDesc": "Organiza títulos por versículo y enlaces cruzados <x>.",
+      "crossrefsTitle": "Referencias cruzadas",
+      "crossrefsDesc": "Gestiona pares origen-destino, votos e índice inverso.",
+      "bundlesTitle": "Bundles (.bundle.zip)",
+      "bundlesDesc": "Empaqueta módulos, temas y fuentes en un único archivo."
     },
     "workerCheck": {
       "title": "Diagnóstico de infraestructura local (Hito 0)",
@@ -399,7 +440,12 @@
       "dictionaryInformativeRefs": "'informative_references_to_verses' no está definido (por defecto 'false' desde MyBible 4.6).",
       "commentariesFootnoteChapterTo": "Con is_footnotes='true', hay {{count}} nota(s) con chapter_number_to no vacío.",
       "commentariesMissingMarker": "Con is_footnotes='true', hay {{count}} nota(s) sin 'marker' de nota al pie.",
-      "subheadingsMissingBPrefix": "Hay {{count}} subtítulo(s) con enlaces <x> sin el prefijo obligatorio 'B:'.",
+      "subheadingsWithBPrefix": "Hay {{count}} subtítulo(s) con enlaces <x> que incluyen el prefijo 'B:', lo cual no está permitido en subtítulos.",
+      "subheadingsInvalidPosition": "Hay {{count}} subtítulo(s) con libro, capítulo, versículo u orden inválidos.",
+      "devotionsDuplicateDay": "Se detectaron {{count}} día(s) duplicado(s) en devotions.",
+      "devotionsScriptTag": "Hay {{count}} entrada(s) en devotions con etiquetas <script> prohibidas.",
+      "crossRefsInvalidCoords": "Hay {{count}} referencia(s) cruzada(s) con libro, capítulo o versículo origen/destino inválidos.",
+      "crossRefsInvalidRange": "Hay {{count}} referencia(s) cruzada(s) con rango de versículos invertido (fin < inicio).",
       "emptyBundle": "El paquete .bundle.zip no contiene archivos.",
       "bundleNoSqlite": "El paquete .bundle.zip no contiene archivos .SQLite3.",
       "bundleInnerError": "El módulo interno '{{path}}' tiene {{count}} error(es) de validación."
@@ -715,6 +761,17 @@
       "loaded": "Devocional cargado: {{name}}",
       "imported": "Se importaron {{count}} día(s).",
       "downloaded": "Paquete descargado: {{name}}"
+    },
+    "issues": {
+      "INVALID_ABBREVIATION": "Abreviatura inválida.",
+      "MISSING_DESCRIPTION": "Falta el título del devocional (description).",
+      "MISSING_LANGUAGE": "Falta el idioma del módulo en metadatos.",
+      "NO_ENTRIES": "Debe existir al menos un día en el devocional.",
+      "INVALID_DAY": "Día {{day}}: el número de día debe ser un entero >= 1.",
+      "DUPLICATE_DAY": "Día {{day}}: número de día duplicado.",
+      "EMPTY_DEVOTION": "Día {{day}}: el contenido del devocional está vacío.",
+      "FORBIDDEN_HTML_WRAPPER": "Día {{day}}: no incluyas etiquetas <html>, <head> o <body>.",
+      "FORBIDDEN_SCRIPT_TAG": "Día {{day}}: no se permiten etiquetas <script>."
     }
   },
   "bundles": {
@@ -780,6 +837,7 @@
     "loadError": "Error al cargar subtítulos",
     "downloadSuccess": "Paquete descargado",
     "importSuccess": "Se importaron {{count}} subtítulo(s)",
+    "importEmpty": "No se detectaron subtítulos válidos en el JSON.",
     "tabs": {
       "editor": "Subtítulos",
       "metadata": "Metadatos y Estilo"
@@ -811,7 +869,8 @@
       "fontSize": "Tamaño de fuente",
       "fontBold": "Negrita",
       "fontItalic": "Cursiva",
-      "rtl": "Derecha a izquierda (RTL)"
+      "rtl": "Derecha a izquierda (RTL)",
+      "russianNumbering": "Numeración rusa de capítulos/versículos (russian_numbering)"
     },
     "xRefModal": {
       "title": "Insertar referencia cruzada <x>",
@@ -854,6 +913,7 @@
     "loadError": "Error al cargar referencias",
     "downloadSuccess": "Paquete descargado",
     "importSuccess": "Se importaron {{count}} referencia(s)",
+    "importEmpty": "No se detectaron referencias cruzadas válidas en el JSON.",
     "tabs": {
       "editor": "Referencias",
       "metadata": "Metadatos"
@@ -884,7 +944,8 @@
       "description": "Descripción",
       "descriptionEs": "Descripción (ES)",
       "descriptionEn": "Descripción (EN)",
-      "reverseProcessing": "Habilitar procesamiento inverso (crea índice book_and_chapter_to)"
+      "reverseProcessing": "Habilitar procesamiento inverso (crea índice book_and_chapter_to)",
+      "russianNumbering": "Numeración rusa de capítulos/versículos (russian_numbering)"
     },
     "importModal": {
       "title": "Importar referencias cruzadas desde JSON",
