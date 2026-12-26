@@ -93,4 +93,13 @@
     color: #111827 !important;
     padding: 6px 8px !important;
   }
+
+  body.printing-share-sheet > *:not(.share-print-portal) {
+    display: none !important;
+  }
+
+  body.printing-share-sheet > .share-print-portal {
+    display: block !important;
+    background: #ffffff !important;
+  }
 }

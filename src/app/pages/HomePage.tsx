@@ -8,8 +8,8 @@ import {
   CalendarRange,
   FileJson2,
   FolderSync,
-  GitCompareArrows,
-  Heading,
+  MessageSquareText,
+  QrCode,
   SearchCheck,
 } from 'lucide-react';
 import { useRef } from 'react';
@@ -29,6 +29,7 @@ export function HomePage() {
   const isConnected = useSessionStore((s) => Boolean(s.tokens?.accessToken));
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const setRegistrySwitcherOpen = useWorkspaceStore((s) => s.setRegistrySwitcherOpen);
+  const setShareRegistryOpen = useWorkspaceStore((s) => s.setShareRegistryOpen);
 
   useGSAP(
     () => {
@@ -101,6 +102,14 @@ export function HomePage() {
             <Button
               variant="secondary"
               iconPosition="leading"
+              onClick={() => setShareRegistryOpen(true)}
+            >
+              <QrCode className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t('shareList.openButton')}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              iconPosition="leading"
               onClick={() => setRegistrySwitcherOpen(true)}
             >
               <ArrowLeftRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -145,16 +154,10 @@ export function HomePage() {
               descKey: 'home.cards.devotionsDesc',
             },
             {
-              to: '/subheadings',
-              icon: Heading,
-              titleKey: 'home.cards.subheadingsTitle',
-              descKey: 'home.cards.subheadingsDesc',
-            },
-            {
-              to: '/crossreferences',
-              icon: GitCompareArrows,
-              titleKey: 'home.cards.crossrefsTitle',
-              descKey: 'home.cards.crossrefsDesc',
+              to: '/commentaries',
+              icon: MessageSquareText,
+              titleKey: 'home.cards.commentariesTitle',
+              descKey: 'home.cards.commentariesDesc',
             },
             {
               to: '/inspector',

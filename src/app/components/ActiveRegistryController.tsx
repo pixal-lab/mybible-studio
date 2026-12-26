@@ -9,6 +9,7 @@ import {
   RegistrySwitcherModal,
   UnsavedSwitchModal,
 } from '@/modules/registry-studio/components/RegistryModals';
+import { ShareRegistryModal } from '@/modules/registry-studio/components/ShareRegistryModal';
 import {
   useDropboxFilesQuery,
   useRegistryActions,
@@ -31,6 +32,8 @@ export function ActiveRegistryController() {
   const setCreateRegistryOpen = useWorkspaceStore((s) => s.setCreateRegistryOpen);
   const listSettingsOpen = useWorkspaceStore((s) => s.listSettingsOpen);
   const setListSettingsOpen = useWorkspaceStore((s) => s.setListSettingsOpen);
+  const shareRegistryOpen = useWorkspaceStore((s) => s.shareRegistryOpen);
+  const setShareRegistryOpen = useWorkspaceStore((s) => s.setShareRegistryOpen);
 
   const filesQuery = useDropboxFilesQuery();
   const {
@@ -146,6 +149,11 @@ export function ActiveRegistryController() {
       <ListSettingsModal
         open={listSettingsOpen}
         onOpenChange={setListSettingsOpen}
+      />
+
+      <ShareRegistryModal
+        open={shareRegistryOpen}
+        onOpenChange={setShareRegistryOpen}
       />
 
       <UnsavedSwitchModal

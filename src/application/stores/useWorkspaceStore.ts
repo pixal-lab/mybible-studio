@@ -23,8 +23,7 @@ export interface PendingPlanPayload {
 
 export type PendingDevotionsPayload = PendingPlanPayload;
 export type PendingBundlePayload = PendingPlanPayload;
-export type PendingSubheadingsPayload = PendingPlanPayload;
-export type PendingCrossReferencesPayload = PendingPlanPayload;
+export type PendingCommentariesPayload = PendingPlanPayload;
 
 type SetActiveRegistryInput =
   | (Omit<ActiveRegistryState, 'editVersion'> & { editVersion?: number })
@@ -37,11 +36,11 @@ interface WorkspaceState {
   pendingDevotions: PendingDevotionsPayload | null;
   pendingBundle: PendingBundlePayload | null;
   pendingBundleEntries: PendingPlanPayload[];
-  pendingSubheadings: PendingSubheadingsPayload | null;
-  pendingCrossReferences: PendingCrossReferencesPayload | null;
+  pendingCommentaries: PendingCommentariesPayload | null;
   registrySwitcherOpen: boolean;
   createRegistryOpen: boolean;
   listSettingsOpen: boolean;
+  shareRegistryOpen: boolean;
   setActiveRegistry: (registry: SetActiveRegistryInput) => void;
   closeActiveRegistry: () => void;
   updateActiveRegistryData: (
@@ -55,11 +54,11 @@ interface WorkspaceState {
   setPendingBundle: (payload: PendingBundlePayload | null) => void;
   enqueueBundleEntry: (payload: PendingPlanPayload) => void;
   clearPendingBundleEntries: () => void;
-  setPendingSubheadings: (payload: PendingSubheadingsPayload | null) => void;
-  setPendingCrossReferences: (payload: PendingCrossReferencesPayload | null) => void;
+  setPendingCommentaries: (payload: PendingCommentariesPayload | null) => void;
   setRegistrySwitcherOpen: (open: boolean) => void;
   setCreateRegistryOpen: (open: boolean) => void;
   setListSettingsOpen: (open: boolean) => void;
+  setShareRegistryOpen: (open: boolean) => void;
 }
 
 const ACTIVE_PATH_STORAGE_KEY = 'mybible_studio_active_registry_path';
@@ -76,11 +75,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   pendingDevotions: null,
   pendingBundle: null,
   pendingBundleEntries: [],
-  pendingSubheadings: null,
-  pendingCrossReferences: null,
+  pendingCommentaries: null,
   registrySwitcherOpen: false,
   createRegistryOpen: false,
   listSettingsOpen: false,
+  shareRegistryOpen: false,
 
   setActiveRegistry: (registry) => {
     if (typeof window !== 'undefined' && registry) {
@@ -155,9 +154,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       pendingBundleEntries: [...state.pendingBundleEntries, payload],
     })),
   clearPendingBundleEntries: () => set({ pendingBundleEntries: [] }),
-  setPendingSubheadings: (payload) => set({ pendingSubheadings: payload }),
-  setPendingCrossReferences: (payload) => set({ pendingCrossReferences: payload }),
+  setPendingCommentaries: (payload) => set({ pendingCommentaries: payload }),
   setRegistrySwitcherOpen: (open) => set({ registrySwitcherOpen: open }),
   setCreateRegistryOpen: (open) => set({ createRegistryOpen: open }),
   setListSettingsOpen: (open) => set({ listSettingsOpen: open }),
+  setShareRegistryOpen: (open) => set({ shareRegistryOpen: open }),
 }));

@@ -41,15 +41,9 @@ const BundlesStudioPage = lazy(() =>
   })),
 );
 
-const SubheadingsStudioPage = lazy(() =>
-  import('@/modules/subheadings/SubheadingsStudioPage').then((m) => ({
-    default: m.SubheadingsStudioPage,
-  })),
-);
-
-const CrossReferencesStudioPage = lazy(() =>
-  import('@/modules/crossreferences/CrossReferencesStudioPage').then((m) => ({
-    default: m.CrossReferencesStudioPage,
+const CommentariesStudioPage = lazy(() =>
+  import('@/modules/commentaries/CommentariesStudioPage').then((m) => ({
+    default: m.CommentariesStudioPage,
   })),
 );
 
@@ -84,8 +78,7 @@ export function App() {
               <Route path="/plans" element={<PlansStudioPage />} />
               <Route path="/devotions" element={<DevotionsStudioPage />} />
               <Route path="/bundles" element={<BundlesStudioPage />} />
-              <Route path="/subheadings" element={<SubheadingsStudioPage />} />
-              <Route path="/crossreferences" element={<CrossReferencesStudioPage />} />
+              <Route path="/commentaries" element={<CommentariesStudioPage />} />
               <Route path="/tech" element={<TechSpecsPage />} />
               <Route path="/auth/complete" element={<AuthCompletePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

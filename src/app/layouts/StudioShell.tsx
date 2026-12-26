@@ -11,14 +11,14 @@ import {
   Copy,
   FileJson2,
   FolderSync,
-  GitCompareArrows,
-  Heading,
   LayoutDashboard,
   Link2,
   Loader2,
   LogOut,
   Menu,
+  MessageSquareText,
   Moon,
+  QrCode,
   SearchCheck,
   Settings2,
   Sun,
@@ -53,8 +53,7 @@ const DISTRIBUTION_NAV_ITEMS: readonly NavItemConfig[] = [
 const EDITORS_NAV_ITEMS: readonly NavItemConfig[] = [
   { to: '/plans', labelKey: 'app.nav.readingPlans', icon: CalendarRange },
   { to: '/devotions', labelKey: 'app.nav.devotions', icon: BookHeart },
-  { to: '/subheadings', labelKey: 'app.nav.subheadings', icon: Heading },
-  { to: '/crossreferences', labelKey: 'app.nav.crossreferences', icon: GitCompareArrows },
+  { to: '/commentaries', labelKey: 'app.nav.commentaries', icon: MessageSquareText },
 ];
 
 const GENERAL_NAV_ITEMS: readonly NavItemConfig[] = [
@@ -68,6 +67,7 @@ function ActiveListSwitcher({ onAction }: { onAction?: () => void }) {
   const activeRegistry = useWorkspaceStore((s) => s.activeRegistry);
   const setRegistrySwitcherOpen = useWorkspaceStore((s) => s.setRegistrySwitcherOpen);
   const setListSettingsOpen = useWorkspaceStore((s) => s.setListSettingsOpen);
+  const setShareRegistryOpen = useWorkspaceStore((s) => s.setShareRegistryOpen);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const { generateSelfUrl, saveRegistryToDropbox } = useRegistryActions();
@@ -199,6 +199,19 @@ function ActiveListSwitcher({ onAction }: { onAction?: () => void }) {
                 ? t('registry.copyForMyBible')
                 : t('registry.activateForMyBible')}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onAction?.();
+              setShareRegistryOpen(true);
+            }}
+            aria-label={t('shareList.openButton')}
+            title={t('shareList.openButton')}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-structural)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)] cursor-pointer transition-[background-color,color,transform] duration-[var(--duration-quick)] active:scale-[0.96]"
+          >
+            <QrCode className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
 
           <button

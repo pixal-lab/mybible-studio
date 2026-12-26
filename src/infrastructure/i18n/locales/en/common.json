@@ -13,10 +13,8 @@
       "inspector": "Module Inspector",
       "readingPlans": "Reading Plans",
       "devotions": "Daily Devotions",
+      "commentaries": "Commentaries",
       "bundles": "Bundles",
-      "subheadings": "Subheadings",
-      "crossreferences": "Cross References",
-      "devotionsDeferred": "Daily Devotions (coming soon)",
       "techSpecs": "System Diagnostics",
       "openMenu": "Open navigation menu",
       "closeMenu": "Close navigation menu"
@@ -148,10 +146,8 @@
       "plansDesc": "Build day-by-day plans ready for MyBible.",
       "devotionsTitle": "Daily Devotions",
       "devotionsDesc": "Write HTML devotionals with Bible links and Day/Night preview.",
-      "subheadingsTitle": "Subheadings",
-      "subheadingsDesc": "Organize verse headings and <x> cross-reference tags.",
-      "crossrefsTitle": "Cross References",
-      "crossrefsDesc": "Manage source-target pairs, votes, and reverse index.",
+      "commentariesTitle": "Commentaries & Notes",
+      "commentariesDesc": "Write study notes by verse range, chapter, whole book, or footnotes.",
       "bundlesTitle": "Bundles (.bundle.zip)",
       "bundlesDesc": "Package modules, themes, and fonts into a single archive."
     },
@@ -202,12 +198,10 @@
       "m01Desc": "Dropbox OAuth2 PKCE, rev-locked auto-save, IndexedDB snapshots, 8-type Universal Inspector, quick info editor, and direct publishing to *.registry.json.",
       "m2Title": "Milestone 2 — Reading Plans Studio (.plan)",
       "m2Desc": "Day-by-day editor, BookCombobox, verse balancing, calendar & print views, text/image (OCR) import, and publish pipeline.",
-      "m3Title": "Milestone 3 — Multi-Studio Core & Devotions (.devotions)",
-      "m3Desc": "DOMPurify + Day/Night theme engine, IndexedDB drafts, WYSIWYG visual editor for daily devotions, B:/S: links, and deep validation.",
-      "m4aTitle": "Milestone 4A — Bundles, Subheadings & Cross References",
-      "m4aDesc": "Studios for .bundle.zip, .subheadings, and .crossreferences with pagination, metadata panels, overlap detection, and direct send-to-bundle.",
-      "m4bTitle": "Milestone 4B — Commentaries & Dictionaries",
-      "m4bDesc": "Upcoming specialized studios for .commentaries (including is_footnotes) and .dictionary (lexicons, Strong's, and informative_references_to_verses)."
+      "m3Title": "Milestone 3 — Multi-Studio Core, Devotions & Bundles",
+      "m3Desc": "DOMPurify + Day/Night theme engine, IndexedDB drafts, WYSIWYG visual editor for daily devotions (.devotions), and package builder (.bundle.zip).",
+      "m4Title": "Milestone 4 — Commentaries (.commentaries) & Last-Mile Sharing",
+      "m4Desc": "Study notes & footnotes studio (is_footnotes), plus Last-Mile congregation sharing tools (offline SVG QR code, WhatsApp message, and printable MyBible guide)."
     }
   },
   "registry": {
@@ -372,8 +366,7 @@
       "openInPlanEditor": "Open in Plan Editor",
       "openInDevotionsEditor": "Open in Devotions Studio",
       "openInBundlesEditor": "Open in Bundles Studio",
-      "openInSubheadingsEditor": "Open in Subheadings Studio",
-      "openInCrossRefsEditor": "Open in Cross References Studio",
+      "openInCommentariesEditor": "Open in Commentaries Studio",
       "packageZip": "Download .zip",
       "publishToRegistry": "Add to a list",
       "uploadToDropbox": "Upload .zip to registry folder",
@@ -446,6 +439,9 @@
       "dictionaryInformativeRefs": "'informative_references_to_verses' is omitted (defaults to 'false' since MyBible 4.6).",
       "commentariesFootnoteChapterTo": "With is_footnotes='true', {{count}} row(s) have non-empty chapter_number_to.",
       "commentariesMissingMarker": "With is_footnotes='true', {{count}} row(s) are missing a footnote 'marker'.",
+      "commentariesInvalidCoords": "{{count}} row(s) in commentaries have an invalid book or starting chapter.",
+      "commentariesForbiddenHtml": "{{count}} entry/entries in commentaries contain forbidden <html> or <body> tags.",
+      "commentariesScriptTag": "{{count}} entry/entries in commentaries contain forbidden <script> tags.",
       "subheadingsWithBPrefix": "{{count}} subheading(s) contain <x> links with a 'B:' prefix, which is not allowed in subheadings.",
       "subheadingsInvalidPosition": "{{count}} subheading(s) have an invalid book, chapter, verse, or order.",
       "devotionsDuplicateDay": "Found {{count}} duplicate day(s) in devotions.",
@@ -834,149 +830,115 @@
       "successTitle": "Bundle published to Dropbox"
     }
   },
-  "subheadings": {
-    "statusValid": "Valid",
-    "statusErrors": "{{count}} error(s)",
-    "summaryCount": "{{count}} subheading(s)",
-    "searchPlaceholder": "Search by book, chapter, or text…",
-    "loadedSuccess": "Subheadings loaded",
-    "loadError": "Error loading subheadings",
-    "downloadSuccess": "Package downloaded",
-    "importSuccess": "Imported {{count}} subheading(s)",
-    "importEmpty": "No valid subheadings were found in the JSON.",
+  "commentaries": {
+    "title": "Commentaries & Notes",
+    "stats": {
+      "notes_one": "1 note",
+      "notes_other": "{{count}} notes"
+    },
     "tabs": {
-      "editor": "Subheadings",
-      "metadata": "Metadata & Style"
+      "editor": "Notes & Passages",
+      "metadata": "Metadata & Format"
     },
     "actions": {
-      "new": "New module",
-      "addEntry": "Add subheading",
-      "openLocal": "Open local file",
+      "new": "New commentary",
+      "openFile": "Open local file",
       "openDropbox": "Open from Dropbox",
-      "importJson": "Import JSON",
-      "sort": "Sort by book & verse",
-      "downloadZip": "Download .zip",
-      "publish": "Publish",
-      "insertXRef": "Insert <x>book ch:v</x> tag"
+      "downloadZip": "Download .commentaries.zip",
+      "publishOneClick": "Save to list",
+      "sort": "Sort in canonical Bible order",
+      "duplicateNote": "Duplicate"
+    },
+    "entriesList": {
+      "title": "Study notes",
+      "addNote": "New note",
+      "bookFilterLabel": "Filter by Bible book",
+      "allBooks": "All books ({{count}})",
+      "searchPlaceholder": "Search by passage or text…",
+      "emptyFilter": "No notes match the current filter.",
+      "emptySnippet": "No content yet…"
     },
     "fields": {
-      "chapter": "Ch.",
-      "verse": "Vs.",
-      "order": "Order",
-      "subheading": "Subheading text",
-      "subheadingPlaceholder": "Section heading or title…"
+      "scopeLabel": "Note scope",
+      "scopeVerse": "Verse",
+      "scopeChapter": "Chapter",
+      "scopeBook": "Book",
+      "bookScopeHint": "This note applies as an introduction or general commentary for the entire book (chapter_number_from = 0).",
+      "chapterFrom": "Start ch.",
+      "verseFrom": "Start vs.",
+      "chapterTo": "End ch. (opt.)",
+      "verseTo": "End vs. (opt.)",
+      "marker": "Footnote marker (marker)",
+      "isPreceding": "Show commentary link at start of verse range (is_preceding = 1)"
     },
     "meta": {
-      "abbreviation": "Abbreviation",
+      "abbreviation": "Module abbreviation",
+      "suggestAbbr": "Suggest",
+      "abbreviationHint": "Output package: {{fileName}}",
       "language": "Language (es, en…)",
-      "description": "Description",
-      "fontColorDay": "Day Color (#rrggbb)",
-      "fontColorNight": "Night Color (#rrggbb)",
-      "fontSize": "Font size",
-      "fontBold": "Bold",
-      "fontItalic": "Italic",
-      "rtl": "Right-to-left (RTL)",
-      "russianNumbering": "Russian chapter/verse numbering (russian_numbering)"
+      "languageHint": "Required in commentaries to classify the module in MyBible.",
+      "description": "Title / Description (plain text)",
+      "modeLabel": "Commentary mode",
+      "modeStandard": "Study commentaries",
+      "modeFootnotes": "Footnotes (is_footnotes)",
+      "modeFootnotesShort": "Footnotes",
+      "modeStandardHint": "Supports notes on whole books, full chapters, or verse ranges.",
+      "modeFootnotesHint": "Links markers (e.g. [1], a) to a Bible module sharing the same abbreviation.",
+      "versificationLabel": "Chapter & verse profile",
+      "versificationHint": "Used to validate exact chapter and verse bounds across the 66 books."
     },
-    "xRefModal": {
-      "title": "Insert cross-reference <x>",
-      "description": "Generates <x>book chapter:verse</x> without B: prefix per MyBible spec.",
-      "insert": "Insert tag"
+    "publish": {
+      "title": "Publish Commentaries to Dropbox",
+      "description": "Compiles .commentaries.SQLite3, packages .commentaries.zip, uploads to Dropbox, and updates '{{registry}}'.",
+      "validationFailed": "The commentaries module contains validation errors.",
+      "successTitle": "Commentaries published to Dropbox"
     },
-    "importModal": {
-      "title": "Import subheadings from JSON",
-      "description": "Paste a JSON array of subheadings.",
-      "apply": "Import"
+    "toasts": {
+      "loaded": "Commentaries loaded: {{name}}",
+      "downloaded": "Package downloaded: {{name}}",
+      "sorted": "Notes sorted in canonical Bible order"
     },
     "issues": {
       "INVALID_ABBREVIATION": "Invalid abbreviation.",
+      "MISSING_DESCRIPTION": "Module title (description) is missing.",
       "MISSING_LANGUAGE": "Module language is missing in metadata.",
-      "MISSING_DESCRIPTION": "Module description is missing.",
-      "INVALID_FONT_COLOR_DAY": "Invalid Day Color (use #rrggbb or #aarrggbb).",
-      "INVALID_FONT_COLOR_NIGHT": "Invalid Night Color (use #rrggbb or #aarrggbb).",
-      "NO_ENTRIES": "At least one subheading is required.",
-      "INVALID_BOOK": "Row {{row}}: invalid book number.",
-      "INVALID_CHAPTER": "Row {{row}}: invalid chapter.",
-      "INVALID_VERSE": "Row {{row}}: invalid verse.",
-      "INVALID_ORDER": "Row {{row}}: invalid order.",
-      "DUPLICATE_POSITION": "Row {{row}}: duplicate position and order.",
-      "EMPTY_SUBHEADING": "Row {{row}}: empty subheading.",
-      "X_TAG_WITH_B_PREFIX": "Row {{row}}: <x> tags in subheadings must not include a B: prefix."
-    },
-    "publish": {
-      "title": "Publish Subheadings to Dropbox",
-      "description": "Compiles .subheadings.SQLite3, packages .zip, and updates '{{registry}}'.",
-      "validationFailed": "The subheadings module contains errors.",
-      "successTitle": "Subheadings published to Dropbox"
+      "NO_ENTRIES": "At least one commentary note is required.",
+      "INVALID_BOOK": "{{ref}}: invalid Bible book.",
+      "INVALID_CHAPTER_FROM": "{{ref}}: starting chapter is out of bounds.",
+      "INVALID_VERSE_FROM": "{{ref}}: starting verse is out of bounds.",
+      "INVALID_RANGE_TO": "{{ref}}: ending chapter/verse range is invalid.",
+      "FOOTNOTE_WITH_RANGE_TO": "{{ref}}: footnotes cannot specify an ending range (chapter_number_to must be empty).",
+      "FOOTNOTE_MISSING_MARKER": "{{ref}}: adding a footnote marker (e.g. [1]) is recommended.",
+      "FOOTNOTE_DUPLICATE_MARKER": "{{ref}}: empty or duplicate marker on a verse with multiple footnotes.",
+      "EMPTY_COMMENTARY_TEXT": "{{ref}}: commentary text is empty.",
+      "FORBIDDEN_HTML_WRAPPER": "{{ref}}: do not include <html>, <head>, or <body> tags.",
+      "FORBIDDEN_SCRIPT_TAG": "{{ref}}: <script> tags are not allowed."
     }
   },
-  "crossrefs": {
-    "statusValid": "Valid",
-    "statusErrors": "{{count}} error(s)",
-    "summaryCount": "{{count}} cross reference(s)",
-    "searchPlaceholder": "Search by book or chapter:verse…",
-    "loadedSuccess": "Cross references loaded",
-    "loadError": "Error loading cross references",
-    "downloadSuccess": "Package downloaded",
-    "importSuccess": "Imported {{count}} cross reference(s)",
-    "importEmpty": "No valid cross references were found in the JSON.",
-    "tabs": {
-      "editor": "Cross References",
-      "metadata": "Metadata"
-    },
-    "actions": {
-      "new": "New module",
-      "addEntry": "Add reference",
-      "openLocal": "Open local file",
-      "openDropbox": "Open from Dropbox",
-      "importJson": "Import JSON",
-      "sort": "Sort by source & votes",
-      "downloadZip": "Download .zip",
-      "publish": "Publish"
-    },
-    "fields": {
-      "source": "Source",
-      "target": "Target",
-      "chapter": "Ch.",
-      "verseStart": "Vs.",
-      "verseEnd": "End",
-      "targetChapter": "Target ch.",
-      "targetVerseStart": "Target vs.",
-      "targetVerseEnd": "Target end",
-      "votes": "Votes"
-    },
-    "meta": {
-      "abbreviation": "Abbreviation",
-      "description": "Description",
-      "descriptionEs": "Description (ES)",
-      "descriptionEn": "Description (EN)",
-      "reverseProcessing": "Enable reverse processing (creates book_and_chapter_to index)",
-      "russianNumbering": "Russian chapter/verse numbering (russian_numbering)"
-    },
-    "importModal": {
-      "title": "Import cross references from JSON",
-      "description": "Paste a JSON array of cross references.",
-      "apply": "Import"
-    },
-    "issues": {
-      "INVALID_ABBREVIATION": "Invalid abbreviation.",
-      "MISSING_DESCRIPTION": "Module description is missing.",
-      "NO_ENTRIES": "At least one reference is required.",
-      "INVALID_SOURCE_BOOK": "Row {{row}}: invalid source book.",
-      "INVALID_TARGET_BOOK": "Row {{row}}: invalid target book.",
-      "INVALID_SOURCE_CHAPTER": "Row {{row}}: invalid source chapter.",
-      "INVALID_SOURCE_VERSE": "Row {{row}}: invalid source verse.",
-      "INVALID_SOURCE_VERSE_RANGE": "Row {{row}}: invalid source verse range.",
-      "INVALID_TARGET_CHAPTER": "Row {{row}}: invalid target chapter.",
-      "INVALID_TARGET_VERSE": "Row {{row}}: invalid target verse.",
-      "INVALID_TARGET_VERSE_RANGE": "Row {{row}}: invalid target verse range.",
-      "DUPLICATE_CROSS_REFERENCE": "Row {{row}}: duplicate cross reference."
-    },
-    "publish": {
-      "title": "Publish Cross References to Dropbox",
-      "description": "Compiles .crossreferences.SQLite3, packages .zip, and updates '{{registry}}'.",
-      "validationFailed": "The cross references module contains errors.",
-      "successTitle": "Cross references published to Dropbox"
-    }
+  "shareList": {
+    "openButton": "Share list",
+    "title": "Share list with MyBible users",
+    "subtitle": "Share a QR code, a ready-to-send WhatsApp message, or a printable handout to install \"{{name}}\".",
+    "qrAriaLabel": "QR code for repository {{name}}",
+    "missingUrlWarning": "This list does not have an active public MyBible link yet. Activate it in one click before sharing.",
+    "unsavedChangesWarning": "You have unsaved changes in this list. Save them to Dropbox so everyone gets the latest version.",
+    "nonDirectUrlWarning": "The current link is not a direct download URL (dl.dropbox.com). Normalize it before sharing.",
+    "publishAndActivate": "Publish & activate link",
+    "linkReadyToast": "Direct link activated and synced to Dropbox",
+    "directUrlLabel": "Direct MyBible repository URL",
+    "copyUrl": "Copy",
+    "downloadQrSvg": "Download QR (.svg)",
+    "printHandout": "Print guide / PDF",
+    "messageLabel": "Ready-to-send message for WhatsApp / Telegram / Bulletin",
+    "messageLanguageAria": "Share message language",
+    "copyWhatsApp": "Copy message for WhatsApp",
+    "copiedMessageToast": "Message copied to clipboard",
+    "nativeShare": "Share…",
+    "printSubtitle": "Quick guide to install and update our resources in the MyBible app (Android / iOS)",
+    "printStepsTitle": "Steps to install in MyBible:",
+    "printStep1": "Open the MyBible app and go to Modules.",
+    "printStep2": "Tap the top menu (⋮) → Extra module repositories → Add.",
+    "printStep3": "Scan the QR code (or paste the direct URL below), refresh the list, and download the modules.",
+    "printIncludedModules": "Resources included in this list ({{count}}):"
   }
 }

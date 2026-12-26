@@ -13,10 +13,8 @@
       "inspector": "Inspector de módulos",
       "readingPlans": "Planes de lectura",
       "devotions": "Devocionales",
+      "commentaries": "Comentarios",
       "bundles": "Bundles",
-      "subheadings": "Subtítulos",
-      "crossreferences": "Referencias cruzadas",
-      "devotionsDeferred": "Devocionales diarios (próximamente)",
       "techSpecs": "Diagnóstico del sistema",
       "openMenu": "Abrir menú de navegación",
       "closeMenu": "Cerrar menú de navegación"
@@ -148,10 +146,8 @@
       "plansDesc": "Crea planes día por día listos para MyBible.",
       "devotionsTitle": "Devocionales diarios",
       "devotionsDesc": "Redacta devocionales HTML con citas bíblicas y vista Día/Noche.",
-      "subheadingsTitle": "Subtítulos",
-      "subheadingsDesc": "Organiza títulos por versículo y enlaces cruzados <x>.",
-      "crossrefsTitle": "Referencias cruzadas",
-      "crossrefsDesc": "Gestiona pares origen-destino, votos e índice inverso.",
+      "commentariesTitle": "Comentarios y notas",
+      "commentariesDesc": "Escribe notas de estudio por pasaje, capítulo, libro o notas al pie.",
       "bundlesTitle": "Bundles (.bundle.zip)",
       "bundlesDesc": "Empaqueta módulos, temas y fuentes en un único archivo."
     },
@@ -202,12 +198,10 @@
       "m01Desc": "Dropbox OAuth2 PKCE, autoguardado con rev, snapshots IndexedDB, Inspector universal para los 8 tipos, editor rápido de info y publicación directa a *.registry.json.",
       "m2Title": "Hito 2 — Estudio de Planes (.plan)",
       "m2Desc": "Editor día por día, BookCombobox, balanceo por versículos, vista calendario e impresión, importación por texto/imagen (OCR) y pipeline de publicación.",
-      "m3Title": "Hito 3 — Base Multi-Estudio y Devocionales (.devotions)",
-      "m3Desc": "DOMPurify + motor de temas Día/Noche, borradores en IndexedDB, editor visual WYSIWYG para devocionales diarios, enlaces B:/S: y validaciones profundas.",
-      "m4aTitle": "Hito 4A — Bundles, Subtítulos y Referencias Cruzadas",
-      "m4aDesc": "Estudios para .bundle.zip, .subheadings y .crossreferences con paginación, paneles de metadatos, detección de solapamientos y envío directo a Bundles.",
-      "m4bTitle": "Hito 4B — Comentarios y Diccionarios",
-      "m4bDesc": "Próximos estudios especializados para .commentaries (incluyendo notas al pie is_footnotes) y .dictionary (léxicos, Strong e informative_references_to_verses)."
+      "m3Title": "Hito 3 — Base Multi-Estudio, Devocionales y Bundles",
+      "m3Desc": "DOMPurify + motor de temas Día/Noche, borradores en IndexedDB, editor visual WYSIWYG para devocionales diarios (.devotions) y creador de paquetes (.bundle.zip).",
+      "m4Title": "Hito 4 — Comentarios (.commentaries) y Última Milla",
+      "m4Desc": "Estudio para comentarios y notas al pie (is_footnotes), más herramientas de Última Milla (QR SVG offline, mensaje WhatsApp y guía imprimible para MyBible)."
     }
   },
   "registry": {
@@ -372,8 +366,7 @@
       "openInPlanEditor": "Abrir en Editor de Planes",
       "openInDevotionsEditor": "Abrir en Estudio de Devocionales",
       "openInBundlesEditor": "Abrir en Creador de Bundles",
-      "openInSubheadingsEditor": "Abrir en Estudio de Subtítulos",
-      "openInCrossRefsEditor": "Abrir en Referencias Cruzadas",
+      "openInCommentariesEditor": "Abrir en Estudio de Comentarios",
       "packageZip": "Descargar .zip",
       "publishToRegistry": "Agregar a una lista",
       "uploadToDropbox": "Subir .zip a carpeta del registro",
@@ -446,6 +439,9 @@
       "dictionaryInformativeRefs": "'informative_references_to_verses' no está definido (por defecto 'false' desde MyBible 4.6).",
       "commentariesFootnoteChapterTo": "Con is_footnotes='true', hay {{count}} nota(s) con chapter_number_to no vacío.",
       "commentariesMissingMarker": "Con is_footnotes='true', hay {{count}} nota(s) sin 'marker' de nota al pie.",
+      "commentariesInvalidCoords": "Hay {{count}} entrada(s) en commentaries con libro o capítulo de inicio inválido.",
+      "commentariesForbiddenHtml": "Hay {{count}} nota(s) en commentaries con etiquetas <html> o <body> no permitidas.",
+      "commentariesScriptTag": "Hay {{count}} nota(s) en commentaries con etiquetas <script> prohibidas.",
       "subheadingsWithBPrefix": "Hay {{count}} subtítulo(s) con enlaces <x> que incluyen el prefijo 'B:', lo cual no está permitido en subtítulos.",
       "subheadingsInvalidPosition": "Hay {{count}} subtítulo(s) con libro, capítulo, versículo u orden inválidos.",
       "devotionsDuplicateDay": "Se detectaron {{count}} día(s) duplicado(s) en devotions.",
@@ -834,149 +830,115 @@
       "successTitle": "Bundle publicado en Dropbox"
     }
   },
-  "subheadings": {
-    "statusValid": "Válido",
-    "statusErrors": "{{count}} error(es)",
-    "summaryCount": "{{count}} subtítulo(s)",
-    "searchPlaceholder": "Buscar por libro, capítulo o texto…",
-    "loadedSuccess": "Subtítulos cargados",
-    "loadError": "Error al cargar subtítulos",
-    "downloadSuccess": "Paquete descargado",
-    "importSuccess": "Se importaron {{count}} subtítulo(s)",
-    "importEmpty": "No se detectaron subtítulos válidos en el JSON.",
+  "commentaries": {
+    "title": "Comentarios y Notas",
+    "stats": {
+      "notes_one": "1 nota",
+      "notes_other": "{{count}} notas"
+    },
     "tabs": {
-      "editor": "Subtítulos",
-      "metadata": "Metadatos y Estilo"
+      "editor": "Notas y pasajes",
+      "metadata": "Metadatos y formato"
     },
     "actions": {
-      "new": "Nuevo módulo",
-      "addEntry": "Agregar subtítulo",
-      "openLocal": "Abrir archivo local",
+      "new": "Nuevo comentario",
+      "openFile": "Abrir archivo local",
       "openDropbox": "Abrir desde Dropbox",
-      "importJson": "Importar JSON",
-      "sort": "Ordenar por libro y versículo",
-      "downloadZip": "Descargar .zip",
-      "publish": "Publicar",
-      "insertXRef": "Insertar etiqueta <x>book ch:v</x>"
+      "downloadZip": "Descargar .commentaries.zip",
+      "publishOneClick": "Guardar en lista",
+      "sort": "Ordenar según el canon bíblico",
+      "duplicateNote": "Duplicar"
+    },
+    "entriesList": {
+      "title": "Notas de estudio",
+      "addNote": "Nueva nota",
+      "bookFilterLabel": "Filtrar por libro bíblico",
+      "allBooks": "Todos los libros ({{count}})",
+      "searchPlaceholder": "Buscar por pasaje o contenido…",
+      "emptyFilter": "No hay notas que coincidan con el filtro actual.",
+      "emptySnippet": "Sin contenido aún…"
     },
     "fields": {
-      "chapter": "Cap.",
-      "verse": "Vers.",
-      "order": "Orden",
-      "subheading": "Texto del subtítulo",
-      "subheadingPlaceholder": "Título o subtítulo de sección…"
+      "scopeLabel": "Alcance de la nota",
+      "scopeVerse": "Versículo",
+      "scopeChapter": "Capítulo",
+      "scopeBook": "Libro",
+      "bookScopeHint": "Esta nota aplica como introducción o comentario general de todo el libro (chapter_number_from = 0).",
+      "chapterFrom": "Cap. inicio",
+      "verseFrom": "Vers. inicio",
+      "chapterTo": "Cap. fin (opc.)",
+      "verseTo": "Vers. fin (opc.)",
+      "marker": "Marcador de nota al pie (marker)",
+      "isPreceding": "Mostrar enlace al inicio del rango comentado (is_preceding = 1)"
     },
     "meta": {
-      "abbreviation": "Abreviatura",
+      "abbreviation": "Abreviatura del módulo",
+      "suggestAbbr": "Sugerir",
+      "abbreviationHint": "Archivo resultante: {{fileName}}",
       "language": "Idioma (es, en…)",
-      "description": "Descripción",
-      "fontColorDay": "Color Día (#rrggbb)",
-      "fontColorNight": "Color Noche (#rrggbb)",
-      "fontSize": "Tamaño de fuente",
-      "fontBold": "Negrita",
-      "fontItalic": "Cursiva",
-      "rtl": "Derecha a izquierda (RTL)",
-      "russianNumbering": "Numeración rusa de capítulos/versículos (russian_numbering)"
+      "languageHint": "Requerido en comentarios para clasificar el módulo en MyBible.",
+      "description": "Título / Descripción (texto plano)",
+      "modeLabel": "Tipo de comentario",
+      "modeStandard": "Comentarios de estudio",
+      "modeFootnotes": "Notas al pie (is_footnotes)",
+      "modeFootnotesShort": "Notas al pie",
+      "modeStandardHint": "Permite notas sobre libros enteros, capítulos completos o rangos de versículos.",
+      "modeFootnotesHint": "Conecta marcadores (ej. [1], a) con un módulo de Biblia que tenga la misma abreviatura.",
+      "versificationLabel": "Perfil de capítulos y versículos",
+      "versificationHint": "Usado para validar límites exactos de capítulos y versículos en los 66 libros."
     },
-    "xRefModal": {
-      "title": "Insertar referencia cruzada <x>",
-      "description": "Genera <x>book chapter:verse</x> sin prefijo B: según la especificación de MyBible.",
-      "insert": "Insertar etiqueta"
+    "publish": {
+      "title": "Publicar Comentarios en Dropbox",
+      "description": "Compilará .commentaries.SQLite3, lo empaquetará en .commentaries.zip, lo subirá a Dropbox y actualizará '{{registry}}'.",
+      "validationFailed": "El módulo de comentarios contiene errores de validación.",
+      "successTitle": "Comentarios publicados en Dropbox"
     },
-    "importModal": {
-      "title": "Importar subtítulos desde JSON",
-      "description": "Pega un arreglo JSON de subtítulos.",
-      "apply": "Importar"
+    "toasts": {
+      "loaded": "Comentarios cargados: {{name}}",
+      "downloaded": "Paquete descargado: {{name}}",
+      "sorted": "Notas ordenadas según el canon bíblico"
     },
     "issues": {
       "INVALID_ABBREVIATION": "Abreviatura inválida.",
+      "MISSING_DESCRIPTION": "Falta el título del módulo (description).",
       "MISSING_LANGUAGE": "Falta el idioma del módulo en metadatos.",
-      "MISSING_DESCRIPTION": "Falta la descripción del módulo.",
-      "INVALID_FONT_COLOR_DAY": "Color Día inválido (usa #rrggbb o #aarrggbb).",
-      "INVALID_FONT_COLOR_NIGHT": "Color Noche inválido (usa #rrggbb o #aarrggbb).",
-      "NO_ENTRIES": "Debe existir al menos un subtítulo.",
-      "INVALID_BOOK": "Fila {{row}}: número de libro inválido.",
-      "INVALID_CHAPTER": "Fila {{row}}: capítulo inválido.",
-      "INVALID_VERSE": "Fila {{row}}: versículo inválido.",
-      "INVALID_ORDER": "Fila {{row}}: orden inválido.",
-      "DUPLICATE_POSITION": "Fila {{row}}: posición y orden duplicados.",
-      "EMPTY_SUBHEADING": "Fila {{row}}: subtítulo vacío.",
-      "X_TAG_WITH_B_PREFIX": "Fila {{row}}: las etiquetas <x> en subtítulos no deben llevar prefijo B:."
-    },
-    "publish": {
-      "title": "Publicar Subtítulos en Dropbox",
-      "description": "Compilará .subheadings.SQLite3, empaquetará .zip y actualizará '{{registry}}'.",
-      "validationFailed": "El módulo de subtítulos contiene errores.",
-      "successTitle": "Subtítulos publicados en Dropbox"
+      "NO_ENTRIES": "Debe existir al menos una nota en el módulo.",
+      "INVALID_BOOK": "{{ref}}: libro bíblico inválido.",
+      "INVALID_CHAPTER_FROM": "{{ref}}: capítulo de inicio fuera de rango.",
+      "INVALID_VERSE_FROM": "{{ref}}: versículo de inicio fuera de rango.",
+      "INVALID_RANGE_TO": "{{ref}}: el rango final (capítulo/versículo) no es válido.",
+      "FOOTNOTE_WITH_RANGE_TO": "{{ref}}: en modo notas al pie no se permite rango final (chapter_number_to debe ir vacío).",
+      "FOOTNOTE_MISSING_MARKER": "{{ref}}: se recomienda indicar un marcador (ej. [1]).",
+      "FOOTNOTE_DUPLICATE_MARKER": "{{ref}}: marcador vacío o duplicado en un versículo con múltiples notas al pie.",
+      "EMPTY_COMMENTARY_TEXT": "{{ref}}: el texto del comentario está vacío.",
+      "FORBIDDEN_HTML_WRAPPER": "{{ref}}: no incluyas etiquetas <html>, <head> o <body>.",
+      "FORBIDDEN_SCRIPT_TAG": "{{ref}}: no se permiten etiquetas <script>."
     }
   },
-  "crossrefs": {
-    "statusValid": "Válido",
-    "statusErrors": "{{count}} error(es)",
-    "summaryCount": "{{count}} referencia(s) cruzada(s)",
-    "searchPlaceholder": "Buscar por libro o capítulo:versículo…",
-    "loadedSuccess": "Referencias cargadas",
-    "loadError": "Error al cargar referencias",
-    "downloadSuccess": "Paquete descargado",
-    "importSuccess": "Se importaron {{count}} referencia(s)",
-    "importEmpty": "No se detectaron referencias cruzadas válidas en el JSON.",
-    "tabs": {
-      "editor": "Referencias",
-      "metadata": "Metadatos"
-    },
-    "actions": {
-      "new": "Nuevo módulo",
-      "addEntry": "Agregar referencia",
-      "openLocal": "Abrir archivo local",
-      "openDropbox": "Abrir desde Dropbox",
-      "importJson": "Importar JSON",
-      "sort": "Ordenar por origen y votos",
-      "downloadZip": "Descargar .zip",
-      "publish": "Publicar"
-    },
-    "fields": {
-      "source": "Origen",
-      "target": "Destino",
-      "chapter": "Cap.",
-      "verseStart": "Vers.",
-      "verseEnd": "Fin",
-      "targetChapter": "Cap. dest.",
-      "targetVerseStart": "Vers. dest.",
-      "targetVerseEnd": "Fin dest.",
-      "votes": "Votos"
-    },
-    "meta": {
-      "abbreviation": "Abreviatura",
-      "description": "Descripción",
-      "descriptionEs": "Descripción (ES)",
-      "descriptionEn": "Descripción (EN)",
-      "reverseProcessing": "Habilitar procesamiento inverso (crea índice book_and_chapter_to)",
-      "russianNumbering": "Numeración rusa de capítulos/versículos (russian_numbering)"
-    },
-    "importModal": {
-      "title": "Importar referencias cruzadas desde JSON",
-      "description": "Pega un arreglo JSON de referencias cruzadas.",
-      "apply": "Importar"
-    },
-    "issues": {
-      "INVALID_ABBREVIATION": "Abreviatura inválida.",
-      "MISSING_DESCRIPTION": "Falta la descripción del módulo.",
-      "NO_ENTRIES": "Debe existir al menos una referencia.",
-      "INVALID_SOURCE_BOOK": "Fila {{row}}: libro de origen inválido.",
-      "INVALID_TARGET_BOOK": "Fila {{row}}: libro de destino inválido.",
-      "INVALID_SOURCE_CHAPTER": "Fila {{row}}: capítulo de origen inválido.",
-      "INVALID_SOURCE_VERSE": "Fila {{row}}: versículo de origen inválido.",
-      "INVALID_SOURCE_VERSE_RANGE": "Fila {{row}}: rango de versículos de origen inválido.",
-      "INVALID_TARGET_CHAPTER": "Fila {{row}}: capítulo de destino inválido.",
-      "INVALID_TARGET_VERSE": "Fila {{row}}: versículo de destino inválido.",
-      "INVALID_TARGET_VERSE_RANGE": "Fila {{row}}: rango de versículos de destino inválido.",
-      "DUPLICATE_CROSS_REFERENCE": "Fila {{row}}: referencia cruzada duplicada."
-    },
-    "publish": {
-      "title": "Publicar Referencias Cruzadas en Dropbox",
-      "description": "Compilará .crossreferences.SQLite3, empaquetará .zip y actualizará '{{registry}}'.",
-      "validationFailed": "El módulo de referencias cruzadas contiene errores.",
-      "successTitle": "Referencias cruzadas publicadas en Dropbox"
-    }
+  "shareList": {
+    "openButton": "Compartir lista",
+    "title": "Compartir lista con usuarios de MyBible",
+    "subtitle": "Entrega el código QR, un mensaje listo para WhatsApp o una guía imprimible para instalar \"{{name}}\".",
+    "qrAriaLabel": "Código QR del repositorio {{name}}",
+    "missingUrlWarning": "Esta lista aún no tiene enlace público activo para MyBible. Actívalo con un clic antes de compartir.",
+    "unsavedChangesWarning": "Hay cambios pendientes en la lista. Guárdalos en Dropbox para que todos reciban la última versión.",
+    "nonDirectUrlWarning": "El enlace actual no es de descarga directa (dl.dropbox.com). Normalízalo antes de compartir.",
+    "publishAndActivate": "Publicar y activar enlace",
+    "linkReadyToast": "Enlace directo activado y sincronizado en Dropbox",
+    "directUrlLabel": "Enlace directo del repositorio (MyBible)",
+    "copyUrl": "Copiar",
+    "downloadQrSvg": "Descargar QR (.svg)",
+    "printHandout": "Imprimir guía / PDF",
+    "messageLabel": "Mensaje listo para WhatsApp / Telegram / Boletín",
+    "messageLanguageAria": "Idioma del mensaje para compartir",
+    "copyWhatsApp": "Copiar mensaje para WhatsApp",
+    "copiedMessageToast": "Mensaje copiado al portapapeles",
+    "nativeShare": "Compartir…",
+    "printSubtitle": "Guía rápida para instalar y actualizar nuestros recursos en la app MyBible (Android / iOS)",
+    "printStepsTitle": "Pasos para instalar en MyBible:",
+    "printStep1": "Abre la aplicación MyBible y entra en la sección Módulos.",
+    "printStep2": "Toca el menú superior (⋮) → Repositorios de módulos extra → Agregar.",
+    "printStep3": "Escanea el código QR (o pega el enlace directo de abajo), actualiza la lista y descarga los módulos.",
+    "printIncludedModules": "Recursos incluidos en esta lista ({{count}}):"
   }
 }

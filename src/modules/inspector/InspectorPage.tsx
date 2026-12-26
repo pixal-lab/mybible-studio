@@ -12,6 +12,7 @@ import {
   FileUp,
   Info,
   Loader2,
+  MessageSquareText,
   Pencil,
   Plus,
   Save,
@@ -93,8 +94,7 @@ export function InspectorPage() {
   const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
   const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
   const setPendingBundle = useWorkspaceStore((s) => s.setPendingBundle);
-  const setPendingSubheadings = useWorkspaceStore((s) => s.setPendingSubheadings);
-  const setPendingCrossReferences = useWorkspaceStore((s) => s.setPendingCrossReferences);
+  const setPendingCommentaries = useWorkspaceStore((s) => s.setPendingCommentaries);
   const pushToast = useToastStore((s) => s.push);
   const formatError = useStorageErrorMessage();
   const dropboxFilesQuery = useDropboxFilesQuery();
@@ -610,39 +610,21 @@ export function InspectorPage() {
                   </Button>
                 )}
 
-                {summary.moduleType === 'subheadings' && sourceFile && (
+                {summary.moduleType === 'commentaries' && sourceFile && (
                   <Button
                     variant="secondary"
                     iconPosition="leading"
                     onClick={() => {
-                      setPendingSubheadings({
+                      setPendingCommentaries({
                         fileName: sourceFile.fileName,
                         bytes: sourceFile.bytes,
                         dropboxPath: sourceFile.dropboxPath,
                       });
-                      navigate('/subheadings');
+                      navigate('/commentaries');
                     }}
                   >
-                    <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t('inspector.actions.openInSubheadingsEditor')}</span>
-                  </Button>
-                )}
-
-                {summary.moduleType === 'crossreferences' && sourceFile && (
-                  <Button
-                    variant="secondary"
-                    iconPosition="leading"
-                    onClick={() => {
-                      setPendingCrossReferences({
-                        fileName: sourceFile.fileName,
-                        bytes: sourceFile.bytes,
-                        dropboxPath: sourceFile.dropboxPath,
-                      });
-                      navigate('/crossreferences');
-                    }}
-                  >
-                    <Pencil className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t('inspector.actions.openInCrossRefsEditor')}</span>
+                    <MessageSquareText className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t('inspector.actions.openInCommentariesEditor')}</span>
                   </Button>
                 )}
 

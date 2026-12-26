@@ -10,6 +10,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  QrCode,
   RefreshCw,
   Search,
   SearchCheck,
@@ -70,9 +71,9 @@ export function RegistryStudioPage() {
   const setPendingPlan = useWorkspaceStore((s) => s.setPendingPlan);
   const setPendingDevotions = useWorkspaceStore((s) => s.setPendingDevotions);
   const setPendingBundle = useWorkspaceStore((s) => s.setPendingBundle);
-  const setPendingSubheadings = useWorkspaceStore((s) => s.setPendingSubheadings);
-  const setPendingCrossReferences = useWorkspaceStore((s) => s.setPendingCrossReferences);
+  const setPendingCommentaries = useWorkspaceStore((s) => s.setPendingCommentaries);
   const setCreateRegistryOpen = useWorkspaceStore((s) => s.setCreateRegistryOpen);
+  const setShareRegistryOpen = useWorkspaceStore((s) => s.setShareRegistryOpen);
 
   const filesQuery = useDropboxFilesQuery();
   const {
@@ -337,8 +338,7 @@ export function RegistryStudioPage() {
       if (moduleType === 'plan') setPendingPlan(payload);
       else if (moduleType === 'devotions') setPendingDevotions(payload);
       else if (moduleType === 'bundle') setPendingBundle(payload);
-      else if (moduleType === 'subheadings') setPendingSubheadings(payload);
-      else if (moduleType === 'crossreferences') setPendingCrossReferences(payload);
+      else if (moduleType === 'commentaries') setPendingCommentaries(payload);
       navigate(adapter.routePath);
     } catch (err) {
       pushToast({
@@ -507,6 +507,17 @@ export function RegistryStudioPage() {
               aria-hidden="true"
             />
           </button>
+
+          {activeRegistry && (
+            <Button
+              variant="secondary"
+              iconPosition="leading"
+              onClick={() => setShareRegistryOpen(true)}
+            >
+              <QrCode className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t('shareList.openButton')}</span>
+            </Button>
+          )}
 
           {activeRegistry && otherRegistries.length > 0 && (
             <Button

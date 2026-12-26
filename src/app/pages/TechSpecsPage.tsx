@@ -210,8 +210,7 @@ export function TechSpecsPage() {
               { key: 'm01', done: true },
               { key: 'm2', done: true },
               { key: 'm3', done: true },
-              { key: 'm4a', done: true },
-              { key: 'm4b', done: false },
+              { key: 'm4', done: true },
             ] as const
           ).map(({ key, done }) => (
             <div
