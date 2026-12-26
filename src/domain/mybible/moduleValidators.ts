@@ -357,6 +357,30 @@ export function validateModuleSummaryByType(summary: ModuleInspectionSummary): V
           params: { count: metrics?.commentariesMissingMarkerCount ?? 0 },
         });
       }
+      if ((metrics?.commentariesInvalidCoordsCount ?? 0) > 0) {
+        issues.push({
+          code: 'COMMENTARIES_INVALID_COORDS',
+          severity: 'error',
+          messageKey: 'inspector.issues.commentariesInvalidCoords',
+          params: { count: metrics?.commentariesInvalidCoordsCount ?? 0 },
+        });
+      }
+      if ((metrics?.commentariesForbiddenHtmlCount ?? 0) > 0) {
+        issues.push({
+          code: 'COMMENTARIES_FORBIDDEN_HTML',
+          severity: 'warning',
+          messageKey: 'inspector.issues.commentariesForbiddenHtml',
+          params: { count: metrics?.commentariesForbiddenHtmlCount ?? 0 },
+        });
+      }
+      if ((metrics?.commentariesScriptTagCount ?? 0) > 0) {
+        issues.push({
+          code: 'COMMENTARIES_SCRIPT_TAG',
+          severity: 'error',
+          messageKey: 'inspector.issues.commentariesScriptTag',
+          params: { count: metrics?.commentariesScriptTagCount ?? 0 },
+        });
+      }
       break;
     }
 

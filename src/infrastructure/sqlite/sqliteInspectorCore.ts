@@ -170,15 +170,36 @@ export function inspectSqliteWithInstance(
       );
     }
 
-    if (tableSet.has('commentaries') && info.is_footnotes === 'true') {
-      deepMetrics.commentariesFootnoteWithChapterToCount = queryScalarNumber(
+    if (tableSet.has('commentaries')) {
+      deepMetrics.commentariesInvalidCoordsCount = queryScalarNumber(
         db,
-        "SELECT COUNT(*) FROM commentaries WHERE chapter_number_to IS NOT NULL AND TRIM(CAST(chapter_number_to AS TEXT)) != '';",
+        'SELECT COUNT(*) FROM commentaries WHERE book_number IS NULL OR book_number < 1 OR chapter_number_from IS NULL OR chapter_number_from < 0;',
       );
-      deepMetrics.commentariesMissingMarkerCount = queryScalarNumber(
+      deepMetrics.commentariesForbiddenHtmlCount = queryScalarNumber(
         db,
-        "SELECT COUNT(*) FROM commentaries WHERE marker IS NULL OR TRIM(CAST(marker AS TEXT)) = '';",
+        "SELECT COUNT(*) FROM commentaries WHERE LOWER(text) LIKE '%<html%' OR LOWER(text) LIKE '%<body%';",
       );
+      deepMetrics.commentariesScriptTagCount = queryScalarNumber(
+        db,
+        "SELECT COUNT(*) FROM commentaries WHERE LOWER(text) LIKE '%<script%';",
+      );
+
+      if (info.is_footnotes === 'true') {
+        deepMetrics.commentariesFootnoteWithChapterToCount = queryScalarNumber(
+          db,
+          "SELECT COUNT(*) FROM commentaries WHERE chapter_number_to IS NOT NULL AND TRIM(CAST(chapter_number_to AS TEXT)) != '';",
+        );
+        const colsRes = db.exec('PRAGMA table_info(commentaries);');
+        const hasMarkerCol = (colsRes[0]?.values ?? []).some(
+          (row) => String(row[1]) === 'marker',
+        );
+        deepMetrics.commentariesMissingMarkerCount = hasMarkerCol
+          ? queryScalarNumber(
+              db,
+              "SELECT COUNT(*) FROM commentaries WHERE marker IS NULL OR TRIM(CAST(marker AS TEXT)) = '';",
+            )
+          : (rowCounts.commentaries ?? 0);
+      }
     }
 
     if (tableSet.has('subheadings')) {

@@ -43,6 +43,9 @@ export interface SqliteDeepInspectionMetrics {
   /** Commentaries checks */
   commentariesFootnoteWithChapterToCount?: number;
   commentariesMissingMarkerCount?: number;
+  commentariesInvalidCoordsCount?: number;
+  commentariesForbiddenHtmlCount?: number;
+  commentariesScriptTagCount?: number;
 
   /** Subheadings checks */
   subheadingsWithBPrefixCount?: number;

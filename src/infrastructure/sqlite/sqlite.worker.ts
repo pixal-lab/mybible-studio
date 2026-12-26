@@ -2,16 +2,11 @@ import * as Comlink from 'comlink';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import {
-  inspectSqliteWithInstance,
-  updateSqliteInfoTableWithInstance,
-  type SqliteInspectionRaw,
-} from '@/infrastructure/sqlite/sqliteInspectorCore';
-import {
-  compileCrossReferencesSqliteWithInstance,
-  readCrossReferencesSqliteWithInstance,
-  type CompileCrossReferencesSqliteInput,
-  type RawCrossReferencesSqliteData,
-} from '@/infrastructure/sqlite/crossReferencesSqliteCore';
+  compileCommentariesSqliteWithInstance,
+  readCommentariesSqliteWithInstance,
+  type CompileCommentariesSqliteInput,
+  type RawCommentariesSqliteData,
+} from '@/infrastructure/sqlite/commentariesSqliteCore';
 import {
   compileDevotionsSqliteWithInstance,
   readDevotionsSqliteWithInstance,
@@ -25,11 +20,10 @@ import {
   type RawPlanSqliteData,
 } from '@/infrastructure/sqlite/planSqliteCore';
 import {
-  compileSubheadingsSqliteWithInstance,
-  readSubheadingsSqliteWithInstance,
-  type CompileSubheadingsSqliteInput,
-  type RawSubheadingsSqliteData,
-} from '@/infrastructure/sqlite/subheadingsSqliteCore';
+  inspectSqliteWithInstance,
+  updateSqliteInfoTableWithInstance,
+  type SqliteInspectionRaw,
+} from '@/infrastructure/sqlite/sqliteInspectorCore';
 
 export type { SqliteInspectionRaw };
 
@@ -95,26 +89,18 @@ const sqliteWorkerApi = {
     return compileDevotionsSqliteWithInstance(SQL, input);
   },
 
-  async readSubheadingsDatabase(bytes: Uint8Array): Promise<RawSubheadingsSqliteData> {
+  async readCommentariesDatabase(
+    bytes: Uint8Array,
+  ): Promise<RawCommentariesSqliteData> {
     const SQL = await getSqlInstance();
-    return readSubheadingsSqliteWithInstance(SQL, bytes);
+    return readCommentariesSqliteWithInstance(SQL, bytes);
   },
 
-  async compileSubheadingsDatabase(input: CompileSubheadingsSqliteInput): Promise<Uint8Array> {
-    const SQL = await getSqlInstance();
-    return compileSubheadingsSqliteWithInstance(SQL, input);
-  },
-
-  async readCrossReferencesDatabase(bytes: Uint8Array): Promise<RawCrossReferencesSqliteData> {
-    const SQL = await getSqlInstance();
-    return readCrossReferencesSqliteWithInstance(SQL, bytes);
-  },
-
-  async compileCrossReferencesDatabase(
-    input: CompileCrossReferencesSqliteInput,
+  async compileCommentariesDatabase(
+    input: CompileCommentariesSqliteInput,
   ): Promise<Uint8Array> {
     const SQL = await getSqlInstance();
-    return compileCrossReferencesSqliteWithInstance(SQL, input);
+    return compileCommentariesSqliteWithInstance(SQL, input);
   },
 
   async updateInfoTable(
