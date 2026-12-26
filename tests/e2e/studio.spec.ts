@@ -8,7 +8,7 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     await mockDropboxApi(page);
   });
 
-  test('renders shell, switches ES/EN, navigates Registry & Inspector without console errors or horizontal overflow', async ({
+  test('renders shell, switches ES/EN, navigates all active studios & Last-Mile share modal without console errors or horizontal overflow', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -24,7 +24,6 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     await page.goto('/#/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    // Verify no horizontal overflow on initial viewport
     const hasOverflowHome = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
@@ -35,10 +34,20 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     await expect(langToggle).toBeVisible();
     await langToggle.click();
 
-    // Navigate to Registry Studio and verify mocked registry loads
+    // Navigate to Registry Studio, open mocked registry, and verify Last-Mile share modal + QR
     await page.goto('/#/registry');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText('IBBLRdev').first()).toBeVisible();
+    const ibblrBtn = page.getByText('IBBLRdev').first();
+    await expect(ibblrBtn).toBeVisible();
+    await ibblrBtn.click();
+
+    const shareBtn = page.getByRole('button', { name: /Compartir lista|Share list/i }).first();
+    await expect(shareBtn).toBeVisible();
+    await shareBtn.click();
+    await expect(page.getByTestId('share-registry-qr')).toBeVisible();
+    const axeShare = await new AxeBuilder({ page }).analyze();
+    expect(axeShare.violations).toEqual([]);
+    await page.keyboard.press('Escape');
 
     const hasOverflowRegistry = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -54,7 +63,6 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     );
     expect(hasOverflowInspector).toBe(false);
 
-    // Accessibility check on Inspector route (including WCAG AA color-contrast)
     const axeResults = await new AxeBuilder({ page }).analyze();
     expect(axeResults.violations).toEqual([]);
 
@@ -67,17 +75,24 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     );
     expect(hasOverflowPlans).toBe(false);
 
-    // Switch through tabs (Meta & Calendar)
     const tabs = page.getByRole('tab');
     await expect(tabs).toHaveCount(3);
     await tabs.nth(1).click();
     await tabs.nth(2).click();
     await tabs.nth(0).click();
 
-    // Add a reading and verify counter updates without horizontal overflow
-    const beforeStats = await page.locator('text=/\\d+\\s+(lecturas|readings)/i').first().textContent();
-    await page.getByRole('button', { name: /Siguiente lectura|Next reading/i }).first().click();
-    const afterStats = await page.locator('text=/\\d+\\s+(lecturas|readings)/i').first().textContent();
+    const beforeStats = await page
+      .locator('text=/\\d+\\s+(lecturas|readings)/i')
+      .first()
+      .textContent();
+    await page
+      .getByRole('button', { name: /Siguiente lectura|Next reading/i })
+      .first()
+      .click();
+    const afterStats = await page
+      .locator('text=/\\d+\\s+(lecturas|readings)/i')
+      .first()
+      .textContent();
     expect(afterStats).not.toEqual(beforeStats);
 
     const hasOverflowAfterEdit = await page.evaluate(
@@ -97,7 +112,6 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     );
     expect(hasOverflowDevotions).toBe(false);
 
-    // Toggle Night preview and switch to Metadata tab
     await page.getByRole('button', { name: /Noche|Night/i }).click();
     const devotionsTabs = page.getByRole('tab');
     await expect(devotionsTabs).toHaveCount(2);
@@ -107,8 +121,8 @@ test.describe('MyBible Studio E2E (ES / EN, Desktop & Mobile)', () => {
     const axeDevotions = await new AxeBuilder({ page }).analyze();
     expect(axeDevotions.violations).toEqual([]);
 
-    // Navigate to Bundles, Subheadings, and Cross References (Hito 4A)
-    for (const route of ['/#/bundles', '/#/subheadings', '/#/crossreferences']) {
+    // Navigate to Bundles (/bundles) and Commentaries (/commentaries)
+    for (const route of ['/#/bundles', '/#/commentaries']) {
       await page.goto(route);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const hasOverflow = await page.evaluate(

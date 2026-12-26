@@ -4,34 +4,52 @@ import {
   compileBundlePackage,
   loadBundleFromBytes,
 } from '@/application/services/bundlePackageService';
+import { getModuleAdapter } from '@/domain/adapters/adapterRegistry';
 import {
   createEmptyBundleDocument,
   suggestBundlePathForFile,
   validateBundleDocument,
 } from '@/domain/mybible/bundleSchema';
 import {
-  createEmptyCrossReferencesDocument,
-  parseCrossReferencesFromJson,
-  validateCrossReferencesDocument,
-} from '@/domain/mybible/crossReferencesSchema';
+  applyCommentaryScope,
+  createCommentaryEntryId,
+  createEmptyCommentariesDocument,
+  formatCommentaryReference,
+  inferCommentaryScope,
+  validateCommentariesDocument,
+} from '@/domain/mybible/commentariesSchema';
 import { validateModuleSummaryByType } from '@/domain/mybible/moduleValidators';
 import {
-  buildSubheadingCrossRefTag,
-  createEmptySubheadingsDocument,
-  parseSubheadingsFromJson,
-  validateSubheadingsDocument,
-} from '@/domain/mybible/subheadingsSchema';
+  buildRegistryShareMessage,
+  evaluateRegistryShareReadiness,
+} from '@/domain/mybible/registryShareHelpers';
 import {
-  compileCrossReferencesSqliteWithInstance,
-  readCrossReferencesSqliteWithInstance,
-} from '@/infrastructure/sqlite/crossReferencesSqliteCore';
+  computeFormatInfoBits,
+  computeVersionInfoBits,
+  encodeQrMatrix,
+  generateQrCodeSvg,
+} from '@/infrastructure/qr/qrCodeSvg';
+import {
+  compileCommentariesSqliteWithInstance,
+  readCommentariesSqliteWithInstance,
+} from '@/infrastructure/sqlite/commentariesSqliteCore';
 import { inspectSqliteWithInstance } from '@/infrastructure/sqlite/sqliteInspectorCore';
-import {
-  compileSubheadingsSqliteWithInstance,
-  readSubheadingsSqliteWithInstance,
-} from '@/infrastructure/sqlite/subheadingsSqliteCore';
 
-describe('Hito 4A domain & SQLite round-trips', () => {
+describe('Hito 4 domain, SQLite round-trips, QR & Last-Mile helpers', () => {
+  it('enforces definitive ModuleAdapter scope (only plan, devotions, commentaries, bundle editable)', () => {
+    expect(getModuleAdapter('plan').capabilities.edit).toBe(true);
+    expect(getModuleAdapter('devotions').capabilities.edit).toBe(true);
+    expect(getModuleAdapter('commentaries').capabilities.edit).toBe(true);
+    expect(getModuleAdapter('bundle').capabilities.edit).toBe(true);
+
+    expect(getModuleAdapter('bible').capabilities.edit).toBe(false);
+    expect(getModuleAdapter('dictionary').capabilities.edit).toBe(false);
+    expect(getModuleAdapter('subheadings').capabilities.edit).toBe(false);
+    expect(getModuleAdapter('crossreferences').capabilities.edit).toBe(false);
+    expect(getModuleAdapter('subheadings').routePath).toBeUndefined();
+    expect(getModuleAdapter('crossreferences').routePath).toBeUndefined();
+  });
+
   it('validates and round-trips a .bundle.zip package', async () => {
     expect(suggestBundlePathForFile('MyFont.ttf')).toBe('user/fonts/MyFont.ttf');
     expect(suggestBundlePathForFile('Dark.theme.json')).toBe('user/themes/Dark.theme.json');
@@ -39,7 +57,7 @@ describe('Hito 4A domain & SQLite round-trips', () => {
     expect(suggestBundlePathForFile('MyPlan.plan.SQLite3')).toBe('MyPlan.plan.SQLite3');
 
     const doc = createEmptyBundleDocument();
-    expect(validateBundleDocument(doc).valid).toBe(false); // empty
+    expect(validateBundleDocument(doc).valid).toBe(false);
 
     doc.entries.push({
       id: '1',
@@ -61,48 +79,70 @@ describe('Hito 4A domain & SQLite round-trips', () => {
     expect(reloaded.entries[0]?.path).toBe('user/fonts/Custom.ttf');
   });
 
-  it('compiles, reads, and validates .subheadings.SQLite3 preserving extra info keys', async () => {
+  it('compiles, reads, and validates .commentaries.SQLite3 across book/chapter/verse scopes and footnotes', async () => {
     const SQL = await initSqlJs();
-    const doc = createEmptySubheadingsDocument();
-    doc.info.custom_key = 'preserved-sub';
-    doc.entries.push({
-      book_number: 10,
-      chapter: 1,
-      verse: 2,
-      order_if_several: 1,
-      subheading: `Ver ${buildSubheadingCrossRefTag(500, 1, 1)}`,
-    });
+    const doc = createEmptyCommentariesDocument();
+    doc.info.custom_meta = 'preserved-comm';
+    doc.books = [{ book_number: 10, short_name: 'Gén.' }];
+    doc.contentFragments = [{ id: 'hdr', fragment: '<b>Estudio</b>' }];
 
-    expect(validateSubheadingsDocument(doc).valid).toBe(true);
+    // Add book-level and chapter-level entries
+    const bookEntry = applyCommentaryScope(
+      {
+        id: createCommentaryEntryId(),
+        book_number: 10,
+        chapter_number_from: 1,
+        verse_number_from: 1,
+        chapter_number_to: null,
+        verse_number_to: null,
+        is_preceding: null,
+        marker: '',
+        text: '<p>Introducción al libro de Génesis.</p>',
+      },
+      'book',
+    );
+    const chapterEntry = applyCommentaryScope(
+      {
+        id: createCommentaryEntryId(),
+        book_number: 10,
+        chapter_number_from: 2,
+        verse_number_from: 1,
+        chapter_number_to: null,
+        verse_number_to: null,
+        is_preceding: null,
+        marker: '',
+        text: '<p>Resumen de Génesis 2.</p>',
+      },
+      'chapter',
+    );
+    doc.entries.push(bookEntry, chapterEntry);
 
-    // Detect <x>B:...</x> warning
-    const badDoc = {
-      ...doc,
-      entries: [
-        {
-          book_number: 10,
-          chapter: 1,
-          verse: 3,
-          order_if_several: 1,
-          subheading: '<x>B:500 1:1</x>',
-        },
-      ],
-    };
-    const badValidation = validateSubheadingsDocument(badDoc);
-    expect(badValidation.issues.some((i) => i.code === 'X_TAG_WITH_B_PREFIX')).toBe(true);
+    expect(inferCommentaryScope(bookEntry)).toBe('book');
+    expect(inferCommentaryScope(chapterEntry)).toBe('chapter');
+    expect(formatCommentaryReference(bookEntry, 'es')).toBe('Génesis (Libro)');
+    expect(formatCommentaryReference(chapterEntry, 'en')).toBe('Genesis 2 (Ch.)');
+    expect(validateCommentariesDocument(doc, 'RVR60', 'es').valid).toBe(true);
 
-    const bytes = compileSubheadingsSqliteWithInstance(SQL, {
+    const bytes = compileCommentariesSqliteWithInstance(SQL, {
       info: doc.info,
       entries: doc.entries,
+      books: doc.books,
+      contentFragments: doc.contentFragments,
     });
-    const raw = readSubheadingsSqliteWithInstance(SQL, bytes);
-    expect(raw.info.custom_key).toBe('preserved-sub');
-    expect(raw.entries).toHaveLength(2);
+
+    const raw = readCommentariesSqliteWithInstance(SQL, bytes);
+    expect(raw.info.custom_meta).toBe('preserved-comm');
+    expect(raw.entries).toHaveLength(3);
+    // Book-level entry (chapter_number_from = 0) sorts first canonically
+    expect(raw.entries[0]?.chapter_number_from).toBe(0);
+    expect(raw.books).toEqual([{ book_number: 10, short_name: 'Gén.' }]);
+    expect(raw.contentFragments).toEqual([{ id: 'hdr', fragment: '<b>Estudio</b>' }]);
 
     const inspected = inspectSqliteWithInstance(SQL, bytes);
+    expect(inspected.indexes).toContain('commentaries_index');
     const issues = validateModuleSummaryByType({
-      fileName: 'nuevos-subtitulos.subheadings.SQLite3',
-      moduleType: 'subheadings',
+      fileName: 'notas-estudio.commentaries.SQLite3',
+      moduleType: 'commentaries',
       detectedBy: 'schema',
       tables: inspected.tables,
       indexes: inspected.indexes,
@@ -113,58 +153,87 @@ describe('Hito 4A domain & SQLite round-trips', () => {
     });
     expect(issues.filter((i) => i.severity === 'error')).toHaveLength(0);
 
-    const imported = parseSubheadingsFromJson(
-      JSON.stringify([{ book_number: 10, chapter: 2, verse: 1, subheading: 'Descanso' }]),
-    );
-    expect(imported).toHaveLength(1);
+    // Footnotes mode validation (duplicate marker on same verse + range forbidden)
+    const fnDoc = createEmptyCommentariesDocument();
+    fnDoc.info.is_footnotes = 'true';
+    fnDoc.entries = [
+      {
+        id: 'fn-1',
+        book_number: 500,
+        chapter_number_from: 1,
+        verse_number_from: 1,
+        chapter_number_to: null,
+        verse_number_to: null,
+        is_preceding: null,
+        marker: '[1]',
+        text: '<p>Nota 1</p>',
+      },
+      {
+        id: 'fn-2',
+        book_number: 500,
+        chapter_number_from: 1,
+        verse_number_from: 1,
+        chapter_number_to: null,
+        verse_number_to: null,
+        is_preceding: null,
+        marker: '[1]',
+        text: '<p>Nota duplicada</p>',
+      },
+    ];
+    const fnVal = validateCommentariesDocument(fnDoc, 'RVR60', 'es');
+    expect(fnVal.valid).toBe(false);
+    expect(fnVal.issues.some((i) => i.code === 'FOOTNOTE_DUPLICATE_MARKER')).toBe(true);
   });
 
-  it('compiles, reads, and validates .crossreferences.SQLite3 with reverse index', async () => {
-    const SQL = await initSqlJs();
-    const doc = createEmptyCrossReferencesDocument();
-    doc.info.requires_reverse_processing = 'true';
-    doc.info.custom_xref = 'keep-me';
+  it('generates ISO/IEC 18004 compliant QR matrices/SVGs and localized Last-Mile share messages', () => {
+    // ISO/IEC 18004 Annex C & Annex D exact bit vectors
+    expect(computeFormatInfoBits('M', 0)).toBe(0x5412);
+    expect(computeFormatInfoBits('L', 0)).toBe(0x77c4);
+    expect(computeVersionInfoBits(7)).toBe(0x07c94);
+    expect(computeVersionInfoBits(10)).toBe(0x0a4d3);
 
-    expect(validateCrossReferencesDocument(doc).valid).toBe(true);
+    const dropboxRegistryUrl =
+      'https://dl.dropbox.com/scl/fi/abc123xyz456/iglesia-2027.registry.json?rlkey=secretkey987654321&st=1234abcd';
+    const matrix = encodeQrMatrix(dropboxRegistryUrl, 'M');
+    expect(matrix.version).toBeGreaterThanOrEqual(6);
+    expect(matrix.size).toBe(matrix.version * 4 + 17);
+    // Top-left finder corners are dark
+    expect(matrix.modules[0]?.[0]).toBe(true);
+    expect(matrix.modules[6]?.[6]).toBe(true);
 
-    const bytes = compileCrossReferencesSqliteWithInstance(SQL, {
-      info: doc.info,
-      entries: doc.entries,
-    });
-    const raw = readCrossReferencesSqliteWithInstance(SQL, bytes);
-    expect(raw.info.custom_xref).toBe('keep-me');
-    expect(raw.entries).toHaveLength(1);
+    const svg = generateQrCodeSvg(dropboxRegistryUrl, { ariaLabel: 'QR Iglesia' });
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('aria-label="QR Iglesia"');
 
-    const inspected = inspectSqliteWithInstance(SQL, bytes);
-    expect(inspected.indexes).toContain('book_and_chapter');
-    expect(inspected.indexes).toContain('book_and_chapter_to');
-
-    const issues = validateModuleSummaryByType({
-      fileName: 'nuevas-referencias.crossreferences.SQLite3',
-      moduleType: 'crossreferences',
-      detectedBy: 'schema',
-      tables: inspected.tables,
-      indexes: inspected.indexes,
-      info: inspected.info,
-      rowCounts: inspected.rowCounts,
-      deepMetrics: inspected.deepMetrics,
-      issues: [],
-    });
-    expect(issues).toHaveLength(0);
-
-    const imported = parseCrossReferencesFromJson(
-      JSON.stringify([
+    const registry = {
+      url: 'https://www.dropbox.com/scl/fi/abc123xyz456/iglesia-2027.registry.json?rlkey=secretkey987654321&dl=0',
+      file_name: 'iglesia-2027.registry.json',
+      description: 'Recursos Iglesia Local 2027',
+      modules: [
         {
-          book: 10,
-          chapter: 1,
-          verse: 1,
-          book_to: 500,
-          chapter_to: 1,
-          verse_to_start: 1,
-          votes: 50,
+          file_name: 'plan2027.plan.zip',
+          download_url: 'https://dl.dropbox.com/scl/fi/p/plan2027.plan.zip?rlkey=k1',
+          language_code: '',
+          description: 'Plan Bíblico Anual 2027',
+          update_date: '2026-12-26',
+          update_info: 'Inicial',
         },
-      ]),
+      ],
+    };
+
+    const readiness = evaluateRegistryShareReadiness(registry, false);
+    expect(readiness.hasUrl).toBe(true);
+    expect(readiness.isDirectUrl).toBe(false);
+    expect(readiness.normalizedUrl).toBe(
+      'https://dl.dropbox.com/scl/fi/abc123xyz456/iglesia-2027.registry.json?rlkey=secretkey987654321',
     );
-    expect(imported).toHaveLength(1);
+
+    const esMsg = buildRegistryShareMessage(registry, 'es');
+    expect(esMsg).toContain('Recursos Iglesia Local 2027');
+    expect(esMsg).toContain('Plan Bíblico Anual 2027');
+    expect(esMsg).toContain('https://dl.dropbox.com/scl/fi/abc123xyz456/iglesia-2027.registry.json?rlkey=secretkey987654321');
+
+    const enMsg = buildRegistryShareMessage(registry, 'en');
+    expect(enMsg).toContain('How to install in MyBible');
   });
 });

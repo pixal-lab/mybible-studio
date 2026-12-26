@@ -111,8 +111,11 @@ export async function mockDropboxApi(page: Page): Promise<void> {
         status: 200,
         contentType: 'application/octet-stream',
         headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Dropbox-API-Result',
           'Dropbox-API-Result': JSON.stringify({
             name: 'IBBLRdev.registry.json',
+            path_lower: '/mybible/ibblrdev.registry.json',
             path_display: MOCK_REGISTRY_PATH,
             rev: 'rev-1',
             size: 512,
